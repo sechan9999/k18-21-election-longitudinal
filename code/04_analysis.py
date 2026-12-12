@@ -1,0 +1,178 @@
+"""4단계: 종단 분석. 같은 정의(K = 미분류 쪽 C/D 비 ÷ 분류 쪽 C/D 비)를 네 선거에 똑같이 적용한다.
+
+추정량
+  K_agg  전국 합산 K. 모든 단위의 표를 먼저 더한 뒤 한 번 계산(튜토리얼 4절 방식)
+  K_MH   개표단위 안 비교(Mantel-Haenszel 공통 오즈비). 같은 개표상황표 안에서 C표와 D표의 미분류 오즈를 비교
+         -> 지역 구성 차이(예: 보수 우세 지역일수록 미분류율이 높은 현상)를 걸러낸 값
+  tau    구시군별 K의 실제 흩어짐(DerSimonian-Laird 무작위효과 표준편차, log 척도)
+  I2     구시군별 K의 흩어짐 중 표본 잡음이 아닌 실제 이질성 비율
+출력: results/*.csv
+사용법: python3 -I code/04_analysis.py <repo_root>
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+DER, RES = ROOT / "data/derived", ROOT / "results"
+RES.mkdir(exist_ok=True)
+u = pd.read_csv(DER / "units.csv", low_memory=False)
+u["election"] = u["election"].astype(str)
+for c in ["C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc"]:
+    u[c] = pd.to_numeric(u[c], errors="coerce").fillna(0)
+# 분석 표본: 18·19 공식 자료 전부, 20 기계 판독 등급 A 이상, 21 검증 전사본. 21m은 교차 검증용.
+u = u[(u["election"].isin(["18", "19", "21"])) | (u["quality"].isin(["A", "A+nec"]))].copy()
+LABEL = {"18": "18대(2012)", "19": "19대(2017)", "20": "20대(2022)", "21": "21대(2025)", "21m": "21대 기계판독(교차검증)"}
+WIN = {"18": "C", "19": "D", "20": "C", "21": "D", "21m": "D"}
+
+
+def mh(a, b, c, d):
+    """a=C_rc b=C_cl c=D_rc d=D_cl. Mantel-Haenszel OR와 Robins-Breslow-Greenland 95% 구간."""
+    n = a + b + c + d
+    m = n > 0
+    a, b, c, d, n = a[m], b[m], c[m], d[m], n[m]
+    R, S = a * d / n, b * c / n
+    P, Q = (a + d) / n, (b + c) / n
+    sR, sS = R.sum(), S.sum()
+    if sR == 0 or sS == 0:
+        return np.nan, np.nan, np.nan
+    v = (P * R).sum() / (2 * sR ** 2) + (P * S + Q * R).sum() / (2 * sR * sS) + (Q * S).sum() / (2 * sS ** 2)
+    lo = np.log(sR / sS)
+    return np.exp(lo), np.exp(lo - 1.96 * np.sqrt(v)), np.exp(lo + 1.96 * np.sqrt(v))
+
+
+def dl(y, v):
+    """DerSimonian-Laird: 구시군별 log K의 무작위효과 요약."""
+    w = 1 / v
+    ybar = (w * y).sum() / w.sum()
+    Q = (w * (y - ybar) ** 2).sum()
+    df = len(y) - 1
+    t2 = max(0.0, (Q - df) / (w.sum() - (w ** 2).sum() / w.sum()))
+    ws = 1 / (v + t2)
+    mu = (ws * y).sum() / ws.sum()
+    return dict(k_districts=len(y), K_RE=np.exp(mu), tau=np.sqrt(t2), I2=max(0, (Q - df) / Q) if Q > 0 else 0,
+                PI95_lo=np.exp(mu - 1.96 * np.sqrt(t2)), PI95_hi=np.exp(mu + 1.96 * np.sqrt(t2)), Q=Q, df=df)
+
+
+def district_logk(g, num="C", den="D"):
+    a = g.groupby(["sido", "sigungu"])[[f"{num}_rc", f"{num}_cl", f"{den}_rc", f"{den}_cl"]].sum()
+    a = a[(a > 0).all(axis=1)]
+    y = np.log(a[f"{num}_rc"] * a[f"{den}_cl"] / (a[f"{num}_cl"] * a[f"{den}_rc"]))
+    v = 1 / a[f"{num}_rc"] + 1 / a[f"{num}_cl"] + 1 / a[f"{den}_rc"] + 1 / a[f"{den}_cl"]
+    return a.assign(y=y, v=v)
+
+
+def summarize(g, e, vt):
+    s = g[["C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc"]].sum()
+    tot_cl, tot_rc = s[["C_cl", "D_cl", "X_cl", "O_cl"]].sum(), s[["C_rc", "D_rc", "X_rc", "O_rc"]].sum()
+    row = dict(election=e, label=LABEL[e], vote_type=vt, units=len(g), ballots=tot_cl + tot_rc,
+               unclassified_rate=tot_rc / (tot_cl + tot_rc),
+               u_C=s.C_rc / (s.C_rc + s.C_cl), u_D=s.D_rc / (s.D_rc + s.D_cl),
+               u_X=s.X_rc / (s.X_rc + s.X_cl) if s.X_rc + s.X_cl > 0 else np.nan,
+               R1=s.C_cl / (s.C_cl + s.D_cl), R2=s.C_rc / (s.C_rc + s.D_rc),
+               K_agg=(s.C_rc / s.D_rc) / (s.C_cl / s.D_cl), winner=WIN[e])
+    row["K_MH"], row["K_MH_lo"], row["K_MH_hi"] = mh(g.C_rc.values, g.C_cl.values, g.D_rc.values, g.D_cl.values)
+    row["KX_MH"], row["KX_MH_lo"], row["KX_MH_hi"] = mh(g.X_rc.values, g.X_cl.values, g.D_rc.values, g.D_cl.values)
+    row["K_agg_over_K_MH"] = row["K_agg"] / row["K_MH"]
+    dlk = district_logk(g)
+    if len(dlk) > 10:
+        row.update(dl(dlk.y.values, dlk.v.values))
+        row["K_district_median"] = float(np.exp(dlk.y.median()))
+    return row
+
+
+rows = []
+for e, g in u.groupby("election"):
+    rows.append(summarize(g, e, "전체"))
+    for vt, gg in g.groupby("vote_type"):
+        if len(gg) >= 20 and vt not in ("미상",):
+            rows.append(summarize(gg, e, vt))
+tab = pd.DataFrame(rows)
+tab.to_csv(RES / "k_by_election_votetype.csv", index=False, encoding="utf-8-sig")
+pd.set_option("display.width", 250)
+show = ["label", "vote_type", "units", "ballots", "unclassified_rate", "u_C", "u_D", "u_X", "K_agg", "K_MH", "K_MH_lo",
+        "K_MH_hi", "KX_MH", "K_RE", "tau", "I2", "PI95_lo", "PI95_hi", "K_district_median"]
+print(tab[show].round(4).to_string())
+
+# ---------- 민감도: 20대 자료 품질 등급, 19대 소계 불일치 구시군 제외 ----------
+sens = []
+full = pd.read_csv(DER / "units.csv", low_memory=False)
+full["election"] = full["election"].astype(str)
+for c in ["C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc"]:
+    full[c] = pd.to_numeric(full[c], errors="coerce").fillna(0)
+_cov = pd.read_csv(ROOT / "verification" / "v_k20_district_coverage.csv")
+OVER20 = set((_cov.sido + "|" + _cov["구시군"])[(_cov.cover_C > 1.005) | (_cov.cover_D > 1.005)])
+cases = {
+    "20 등급 A 이상(주 분석)": full[(full.election == "20") & full.quality.isin(["A", "A+nec"])],
+    "20 등급 A+선관위 일치만": full[(full.election == "20") & (full.quality == "A+nec")],
+    "20 등급 B 포함 전체": full[full.election == "20"],
+    "21 검증 전사본(주 분석)": full[full.election == "21"],
+    "21 기계판독 등급 A 이상": full[(full.election == "21m") & full.quality.isin(["A", "A+nec"])],
+    "21 기계판독 등급 A+선관위 일치만": full[(full.election == "21m") & (full.quality == "A+nec")],
+    "20 등급 A 이상, 공식 득표 0.5% 초과 11개 구시군 제외": full[(full.election == "20") & full.quality.isin(["A", "A+nec"])
+        & ~(full.sido + "|" + full.sigungu).isin(OVER20)],
+    "19 전체(주 분석)": full[full.election == "19"],
+    "19 소계 불일치 5개 구시군 제외": full[(full.election == "19") & ~full.sigungu.isin(["송파구", "청주시상당구", "영동군", "증평군", "봉화군"])],
+}
+for name, g in cases.items():
+    k, lo, hi = mh(g.C_rc.values, g.C_cl.values, g.D_rc.values, g.D_cl.values)
+    s = g[["C_rc", "C_cl", "D_rc", "D_cl"]].sum()
+    sens.append(dict(case=name, units=len(g), K_MH=k, lo=lo, hi=hi, K_agg=(s.C_rc / s.D_rc) / (s.C_cl / s.D_cl)))
+sens = pd.DataFrame(sens)
+sens.to_csv(RES / "sensitivity.csv", index=False, encoding="utf-8-sig")
+print("\n", sens.round(4).to_string())
+
+# ---------- 구시군 메타회귀: log K를 무엇이 설명하는가 ----------
+# 공변량: R1(분류표 C 비율), 미분류율, 60세 이상 투표자 비율(18대 자료의 2012년 값을 대리 지표로 사용)
+age = pd.read_csv(ROOT / "data/raw/k18-archive_data.csv")[["시도명", "구시군명", "60대이상", "50대", "20대", "30대"]]
+age["key"] = age["구시군명"].str.replace(" ", "")
+reg = []
+for e in ["18", "19", "20", "21"]:
+    g = u[(u.election == e)]
+    a = district_logk(g).reset_index()
+    tot = g.groupby(["sido", "sigungu"])[["C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc"]].sum().reset_index()
+    a = a.merge(tot[["sido", "sigungu", "X_cl", "O_cl", "X_rc", "O_rc"]], on=["sido", "sigungu"])
+    a["R1"] = a.C_cl / (a.C_cl + a.D_cl)
+    a["U"] = (a.C_rc + a.D_rc + a.X_rc + a.O_rc) / (a.C_rc + a.D_rc + a.X_rc + a.O_rc + a.C_cl + a.D_cl + a.X_cl + a.O_cl)
+    a["key"] = a["sigungu"].astype(str).str.replace(" ", "")
+    a = a.merge(age, left_on=["sido", "key"], right_on=["시도명", "key"], how="left")
+    a["election"] = e
+    reg.append(a)
+reg = pd.concat(reg, ignore_index=True)
+reg.to_csv(RES / "district_logk.csv", index=False, encoding="utf-8-sig")
+print("\n나이 대리 지표 매칭률:", reg.groupby("election")["60대이상"].apply(lambda s: round(s.notna().mean(), 3)).to_dict())
+mr = []
+for e, g in reg.dropna(subset=["60대이상"]).groupby("election"):
+    t2 = dl(g.y.values, g.v.values)["tau"] ** 2
+    X = pd.DataFrame({"older60": g["60대이상"] / 100, "R1": g.R1, "U": g.U})
+    X = (X - X.mean()) / X.std()
+    fit = sm.WLS(g.y, sm.add_constant(X), weights=1 / (g.v + t2)).fit(cov_type="HC3")
+    t2_res = max(0, ((fit.resid ** 2) * (1 / (g.v + t2))).sum() - (len(g) - 4))
+    for name in fit.params.index:
+        mr.append(dict(election=e, term=name, coef=fit.params[name], se=fit.bse[name], p=fit.pvalues[name], n=len(g),
+                       R2_w=fit.rsquared))
+mr = pd.DataFrame(mr)
+mr.to_csv(RES / "meta_regression.csv", index=False, encoding="utf-8-sig")
+print("\n메타회귀(표준화 계수, log K 척도):\n", mr.round(4).to_string())
+
+# 상관: 선거 간 구시군 log K의 지속성
+piv = reg.assign(k=reg.sido + "|" + reg.key).pivot_table(index="k", columns="election", values="y")
+print("\n선거 간 구시군 log K 상관(피어슨):\n", piv.corr().round(3).to_string())
+piv.corr().to_csv(RES / "district_logk_corr.csv", encoding="utf-8-sig")
+
+# ---------- 지역 블록별 K_MH ----------
+BLOC = {"호남": ["광주", "전북", "전남"], "영남": ["대구", "경북", "부산", "울산", "경남"]}
+reg = []
+for e, g in u.groupby("election"):
+    for name, m in [("호남", g.sido.isin(BLOC["호남"])), ("영남", g.sido.isin(BLOC["영남"])),
+                    ("그 외", ~g.sido.isin(BLOC["호남"] + BLOC["영남"]))]:
+        gg = g[m]
+        k, lo, hi = mh(gg.C_rc.values, gg.C_cl.values, gg.D_rc.values, gg.D_cl.values)
+        s2 = gg[["C_cl", "D_cl"]].sum()
+        reg.append(dict(election=e, region=name, units=len(gg), R1=s2.C_cl / (s2.C_cl + s2.D_cl), K_MH=k, lo=lo, hi=hi))
+reg = pd.DataFrame(reg)
+reg.to_csv(RES / "k_by_region_bloc.csv", index=False, encoding="utf-8-sig")
+print("\n", reg.round(3).to_string())
