@@ -176,3 +176,36 @@ for e, g in u.groupby("election"):
 reg = pd.DataFrame(reg)
 reg.to_csv(RES / "k_by_region_bloc.csv", index=False, encoding="utf-8-sig")
 print("\n", reg.round(3).to_string())
+
+# ---------- 당선자 기준: 공식 최종 격차와 미분류 표의 당선자 순이득 ----------
+# 순이득(단순 차) = 당선자 미분류 표 - 2위 후보 미분류 표
+# 초과분 = Σ_i [W_rc,i - (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
+#        = 개표단위 안에서 분류된 표의 비율대로 미분류 표가 나뉘었을 때보다 당선자가 더 받은 표
+OFF = {"18": ("k18-archive_results_results.csv", "새누리당 박근혜", "민주통합당 문재인"),
+       "19": ("k19-archive_results_results.csv", "자유한국당 홍준표", "더불어민주당 문재인"),
+       "20": ("k20-tally-archive_results_results.csv", "윤석열", "이재명"),
+       "21": ("k21-tally-archive_results_results.csv", "국민의힘 김문수", "더불어민주당 이재명")}
+NAME = {"18": ("박근혜", "문재인"), "19": ("홍준표", "문재인"), "20": ("윤석열", "이재명"), "21": ("김문수", "이재명")}
+win = []
+for e, (f, ccol, dcol) in OFF.items():
+    r = pd.read_csv(ROOT / "data/raw" / f)
+    nat = r[r["시도"] == "전국"]
+    if nat.empty:
+        nat = r[r["구시군"].astype(str).str.startswith("합계")]
+    Coff, Doff = float(nat[ccol].sum()), float(nat[dcol].sum())
+    g = u[u.election == e]
+    W, L = ("C", "D") if Coff > Doff else ("D", "C")
+    Woff, Loff = (Coff, Doff) if W == "C" else (Doff, Coff)
+    k, lo, hi = mh(g.C_rc.values, g.C_cl.values, g.D_rc.values, g.D_cl.values)
+    cl2 = g[f"{W}_cl"] + g[f"{L}_cl"]
+    m = cl2 > 0
+    excess = (g[f"{W}_rc"] - (g[f"{W}_rc"] + g[f"{L}_rc"]) * g[f"{W}_cl"] / cl2)[m].sum()
+    cover = (g[["C_cl", "C_rc", "D_cl", "D_rc"]].sum().sum()) / (Coff + Doff)
+    wn, ln = (NAME[e][0], NAME[e][1]) if W == "C" else (NAME[e][1], NAME[e][0])
+    win.append(dict(election=e, winner=wn, runner_up=ln, final_margin=Woff - Loff,
+                    winner_rc=g[f"{W}_rc"].sum(), runner_up_rc=g[f"{L}_rc"].sum(),
+                    net_raw=g[f"{W}_rc"].sum() - g[f"{L}_rc"].sum(), excess_vs_classified_share=excess,
+                    K_MH_winner=k if W == "C" else 1 / k, data_cover_two_cand=cover))
+win = pd.DataFrame(win)
+win.to_csv(RES / "winner_margin_vs_unclassified.csv", index=False, encoding="utf-8-sig")
+print("\n", win.round(3).to_string())

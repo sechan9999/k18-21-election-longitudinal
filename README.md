@@ -101,6 +101,7 @@ sm.WLS(y, sm.add_constant(Z[["older60", "R1", "U"]]), weights=1/(v + t2)).fit(co
 | `results/meta_regression.csv` | 메타회귀 계수 |
 | `results/district_logk_corr.csv` | 선거 간 구·시·군 log K 상관 |
 | `results/k_by_region_bloc.csv` | 호남·영남·그 외 K_MH |
+| `results/winner_margin_vs_unclassified.csv` | 당선자 기준 최종 격차, 미분류 표 단순 차·초과분, 당선자 기준 K |
 
 ## 5단계. 그림 `code/05_figures.py`
 
