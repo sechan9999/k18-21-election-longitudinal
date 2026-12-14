@@ -8,7 +8,7 @@
 
 ```bash
 pip install pandas numpy scipy statsmodels matplotlib
-sudo apt-get install fonts-nanum          # Korean font for the figures
+sudo apt-get install fonts-nanum          # Korean font for the Korean figures
 bash code/01_fetch.sh                     # step 1
 python3 -I code/02_build_units.py .       # step 2
 python3 -I code/03_verify.py .            # step 3
@@ -117,10 +117,11 @@ excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # gain beyond
 
 | Figure | Contents |
 |---|---|
-| `fig1_k_by_election.png` | K_agg and K_MH by election with 95% confidence intervals |
-| `fig2_district_spread.png` | Distribution of district K and the 95% prediction interval |
-| `fig3_unclassified_rate.png` | Unclassified rate by candidate group and vote type |
-| `fig4_logk_vs_r1.png` | District log K against R1, the conservative candidate's share |
-| `fig5_persistence_18_21.png` | District log K, 18th vs 21st election |
+| `fig1_k_by_election_en.png` | K_agg and K_MH by election with 95% confidence intervals |
+| `fig2_district_spread_en.png` | Distribution of district K and the 95% prediction interval |
+| `fig3_unclassified_rate_en.png` | Unclassified rate by candidate group and vote type |
+| `fig4_logk_vs_r1_en.png` | District log K against R1, the conservative candidate's share |
+| `fig5_persistence_18_21_en.png` | District log K, 18th vs 21st election |
 
-- Colors: conservative group orange, Democratic group blue, third candidate aqua. Every figure carries value labels, and the report repeats the numbers in tables. Figure labels are in Korean.
+- Colors: conservative group orange, Democratic group blue, third candidate aqua. Every figure carries value labels, and the report repeats the numbers in tables.
+- Language: `python3 -I code/05_figures.py . en` writes the English figures (`*_en.png`), `ko` the Korean ones (`*.png`), and `all` (the default) both.

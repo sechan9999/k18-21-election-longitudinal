@@ -6,7 +6,6 @@
 - Entry type: a reference analysis outside the prize judging, chosen to avoid a fairness issue because the entrant is connected to the host
 - Authorship: analysis and writing by Claude at Gyver's request. AI use is described in section 8
 - Reproduction: the five commands in `README.en.md` regenerate everything from the raw-data download to the figures
-- Note: figure labels are in Korean; every figure's numbers are repeated in the tables
 
 ---
 
@@ -178,7 +177,7 @@ All three predictors standardized
 | I² | 0.93 | 0.87 | 0.99 | 0.92 |
 | 95% prediction interval | 1.13–1.90 | 1.33–1.97 | 0.78–2.08 | 1.00–1.71 |
 
-![Figure 1](figures/fig1_k_by_election.png)
+![Figure 1](figures/fig1_k_by_election_en.png)
 
 **Interpretation**
 - In all four elections the K_MH confidence interval excludes 1
@@ -194,7 +193,7 @@ All three predictors standardized
 | Out-of-district early voting | 1.48 | 1.35 | 1.21 |
 | Election day | 1.57 | 1.29 | 1.27 |
 
-![Figure 3](figures/fig3_unclassified_rate.png)
+![Figure 3](figures/fig3_unclassified_rate_en.png)
 
 **Interpretation**
 - K > 1 for every vote type, so the pattern is not specific to one way of voting
@@ -203,7 +202,7 @@ All three predictors standardized
 
 ### 5-3. District distribution and persistence
 
-![Figure 2](figures/fig2_district_spread.png)
+![Figure 2](figures/fig2_district_spread_en.png)
 
 | Correlation | 19th | 20th | 21st |
 |---|---|---|---|
@@ -211,7 +210,7 @@ All three predictors standardized
 | 19th | | 0.24 | 0.48 |
 | 20th | | | 0.38 |
 
-![Figure 5](figures/fig5_persistence_18_21.png)
+![Figure 5](figures/fig5_persistence_18_21_en.png)
 
 **Interpretation**
 - Within each election, district differences in K are too large to be sampling error (I² 0.87 or higher)
@@ -230,7 +229,7 @@ All three predictors standardized
 
 \*\*\* p < 0.001, \*\* p < 0.01
 
-![Figure 4](figures/fig4_logk_vs_r1.png)
+![Figure 4](figures/fig4_logk_vs_r1_en.png)
 
 | K_MH by region | 18th | 19th | 20th | 21st |
 |---|---|---|---|---|
