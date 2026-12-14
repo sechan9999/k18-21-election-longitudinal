@@ -2,7 +2,7 @@
 
 [한국어](README.md) | **English**
 
-- Report: `report_ko.md` (Korean)
+- Report: [`report_en.md`](report_en.md) (English), [`report_ko.md`](report_ko.md) (Korean)
 - Environment: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, Nanum Gothic font
 - Reproducibility check: on 2026-12-12 the five steps below were rerun in an empty folder; the raw-data hashes and all 12 result CSVs were identical
 

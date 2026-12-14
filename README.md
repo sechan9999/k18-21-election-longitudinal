@@ -2,7 +2,7 @@
 
 **한국어** | [English](README.en.md)
 
-- 보고서: `report_ko.md`
+- 보고서: `report_ko.md` (영어판 `report_en.md`)
 - 환경: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, 나눔고딕 글꼴
 - 재현 확인: 2026-12-12 빈 폴더에서 아래 5단계를 다시 실행해 원자료 해시와 결과 CSV 12개가 모두 같음을 확인
 

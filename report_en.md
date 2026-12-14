@@ -1,0 +1,345 @@
+# Longitudinal analysis of unclassified ballots from ballot-sorting machines in Korea's 18th–21st presidential elections
+
+[한국어](report_ko.md) | **English**
+
+- Scope: ballot-sorter counting data from the 18th (2012), 19th (2017), 20th (2022) and 21st (2025) presidential elections
+- Entry type: a reference analysis outside the prize judging, chosen to avoid a fairness issue because the entrant is connected to the host
+- Authorship: analysis and writing by Claude at Gyver's request. AI use is described in section 8
+- Reproduction: the five commands in `README.en.md` regenerate everything from the raw-data download to the figures
+- Note: figure labels are in Korean; every figure's numbers are repeated in the tables
+
+---
+
+## 0. Summary
+
+**With the conservative candidate as reference, conservative ballots fell into the unclassified pile more often than Democratic ballots in all four elections**
+- Mantel–Haenszel K within counting units: 18th 1.435, 19th 1.563, 20th 1.271, 21st 1.303
+- The direction depends on the reference candidate. With the conservative candidate as reference, K > 1 in all four elections
+- With the winner as reference, K > 1 for Park Geun-hye in the 18th (1.44) and Yoon Suk-yeol in the 20th (1.27), and K < 1 for Moon Jae-in in the 19th (0.64) and Lee Jae-myung in the 21st (0.77)
+- That unclassified ballots are added into the final count means only that no ballots were lost. It does not mean that sorting and the recheck assignment were accurate
+
+**K does not converge to a single value**
+- Share of district-level variance in K that is not sampling error, I²: 0.87–0.99
+- The 20th election has the widest 95% prediction interval, 0.78–2.08. Part of the reason is that the 20th-election data are machine readings
+
+**The district ranking of K persists over 13 years**
+- Correlation of district log K between the 18th and 21st elections: 0.54; between any two elections: 0.24–0.54
+
+**K is larger where the conservative candidate's share is higher**
+- In a weighted meta-regression, the standardized R1 coefficient is positive in all four elections, p < 0.001
+- The share of people aged 60 and over changes sign across elections and is not a consistent explanatory variable
+
+**Strength of evidence**
+- "Conservative ballots are unclassified more often": strong evidence, confirmed in four elections, in two independent data sources (human transcription and machine reading), and against original tally-sheet images
+- K asymmetry alone cannot decide whether manipulation occurred
+- Several paths, including marking habits, sorter settings and operation, and the recheck assignment, can produce the same pattern. Separate evidence is needed to tell these paths apart
+
+**Proposed verification criterion**
+- The case for verification is not the asymmetry itself but an asymmetry whose beneficiary is the winner
+- The recheck assignment of unclassified ballots is a human judgment. If the winner gained in that process, a recount or audit is warranted
+- An asymmetry that runs against the winner does not undermine the legitimacy of the result
+- Elections that meet this criterion: the 18th and the 20th. The final margin and the winner's gain in unclassified votes are compared in section 5-5
+
+---
+
+## 1. Questions and terms
+
+**Research questions**
+- Q1: Toward which candidate does the gap in unclassified rates run, and how does it look with the winner as reference?
+- Q2: How much does the gap vary by region, and does the regional ranking persist across elections?
+- Q3: Are there regional characteristics that explain the gap?
+
+**Candidate groups**
+- C (conservative candidate): 18th Park Geun-hye, 19th Hong Joon-pyo, 20th Yoon Suk-yeol, 21st Kim Moon-soo
+- D (Democratic candidate): 18th Moon Jae-in, 19th Moon Jae-in, 20th Lee Jae-myung, 21st Lee Jae-myung
+- X (third candidate): 18th all other candidates combined, 19th Ahn Cheol-soo, 20th Sim Sang-jung, 21st Lee Jun-seok
+
+**Definition of unclassified**
+- 18th and 19th: ballots the sorter could not send to a candidate's tray (미분류)
+- 20th and 21st: recheck ballots (재확인대상) = final count − classified ballots
+- Comparability: original 21st-election tally sheets show that recheck ballots include invalid ballots, e.g. 77 = 38 valid + 39 invalid. Both definitions therefore mean "ballots the sorter could not assign to a candidate directly"
+
+---
+
+## 2. Data
+
+| Election | Source | Unit | Units | Note |
+|---|---|---|---|---|
+| 18th | k18-archive data.csv | District | 251 | No split by vote type |
+| 19th | k19-archive data.csv | Precinct, in-district early, out-of-district early, overseas | 17,838 | Sorter operation records |
+| 20th | k20-tally-archive digitization.csv | Tally-sheet page | 14,893 (grade A or better) | Machine reading. No data for Busan or Jeju |
+| 21st | K18to21Election2 corrected_data transcription | Tally-sheet page | 18,084 | Human-verified transcription |
+| 21st cross-check | k21-tally-archive digitization.csv | Tally-sheet page | 16,736 (grade A or better) | Machine reading |
+
+- Official results: each archive's results.csv, used only as the verification benchmark
+- Raw-data integrity: hashes of the 9 files are in `data/raw/SHA256SUMS`
+- Page quality grades for the 20th election
+  - A: reading status normal, constraints passed, and classified + recheck = final for C, D and X
+  - A+nec: grade A and also matches the National Election Commission's official figures
+  - B: everything else. Excluded from the main analysis and used only in sensitivity checks
+  - Duplicate scans removed: among pages with the same district and the same 9 key numbers, only one is kept. 156 pages removed in the 20th, 3 in the 21st machine reading
+
+---
+
+## 3. Verification
+
+**V1. 18th: does the file reproduce the official result?**
+- File totals = official national vote: Park Geun-hye 15,773,128 and Moon Jae-in 14,692,632, both exact
+- Classified + unclassified + hand-counted = total holds in all 251 districts
+- In the 250 districts whose names match the official results, the vote difference is 0. The one unmatched district is Sejong City, created in 2012
+- Scope: 29,484,122 ballots counted by sorter, 95.97% of all ballots. The rest, such as absentee ballots, were counted by hand
+
+**V2. 19th: counting-unit arithmetic**
+- After filling 412 blank cells with 0, classified + unclassified = total holds for all 5 candidates in all 17,838 units
+- 5 districts where the district subtotal differs from the sum of its units: Songpa-gu 43,341, Yeongdong-gun 1,575, Bonghwa-gun −343, Jeungpyeong-gun 267, Cheongju Sangdang-gu 238
+- Dropping these 5 districts moves K_MH from 1.563 to 1.564, with no effect on the result
+- The file's Moon Jae-in total is 99.10% of the official vote. The gap is hand-counted ballots such as home and shipboard voting
+
+**V3. 20th: coverage and quality of the machine reading**
+- Pages by grade: A+nec 8,575, A 6,318, B 2,328
+- Grade A or better covers 77.8% of the two candidates' official vote; the district median is 91.6%
+- 11 districts exceed the official count by more than 0.5%, which points to district-label errors. In Boseong-gun the conservative candidate's count is 2.25 times the official figure
+- Boseong-gun and Jeonju Deokjin-gu are the 20th-election district K outliers (15.8 and 4.6). Both are among the 11 districts, so they are treated as reading errors
+
+**V4. 21st: transcription vs machine reading**
+- The transcription covers 98.04% of the official vote: 252 of 253 districts, district median 99.5%
+- Comparing 15,086 matching pages, all 4 key values agree on 94.3% of pages
+- Agreement by machine-reading grade: A+nec 97.7%, A 99.1%, B 55.3%
+- Implication: machine readings of grade A or better nearly reproduce the human transcription. This supports using the 20th-election grade A or better data, produced the same way, in the main analysis
+
+**V5. Direct check against original tally-sheet images**
+- Sample: 10 random pages of grade A or better (5 from the 20th, 5 from the 21st, random seed 2026)
+- Result: all 60 values on the 10 pages match the data. The 5 pages from the 21st also match the transcription
+- One handwritten value that looked like "66" was confirmed as 60 by arithmetic: 1,053 + 60 = 1,113
+- Record: `verification/v5_image_sample.csv`, including each page's original image address
+
+---
+
+## 4. Methods
+
+**2×2 table for counting unit i**
+
+| | Unclassified | Classified |
+|---|---|---|
+| C | C_rc,i | C_cl,i |
+| D | D_rc,i | D_cl,i |
+
+**K estimators**
+
+```
+K_agg = (ΣC_rc / ΣD_rc) ÷ (ΣC_cl / ΣD_cl)                     national pooled
+K_MH  = Σ_i (C_rc,i · D_cl,i / n_i) ÷ Σ_i (D_rc,i · C_cl,i / n_i)   stratified by counting unit, n_i = sum of the four cells
+95% CI: Robins–Breslow–Greenland variance
+KX_MH = same formula with X in place of C
+```
+
+- K_agg mixes in compositional differences between units. K_MH pools only comparisons within the same counting unit
+- K = 1: both candidates' ballots are unclassified at the same rate. K > 1: the conservative candidate's ballots are unclassified relatively more often
+
+**District heterogeneity**
+
+```
+y_j = log K_j,  v_j = 1/C_rc + 1/C_cl + 1/D_rc + 1/D_cl   (district j)
+y_j = μ + u_j + e_j,  u_j ~ N(0, τ²),  e_j ~ N(0, v_j)        DerSimonian–Laird
+I² = (Q − df) / Q
+95% prediction interval = exp(μ ± 1.96 τ)   (estimation error in μ ignored, with over 200 districts)
+```
+
+**Meta-regression**
+
+```
+y_j = β0 + β1·older60_j + β2·R1_j + β3·U_j + ε_j,  weights 1/(v_j + τ²),  HC3 standard errors
+R1 = C_cl / (C_cl + D_cl)     conservative share of classified ballots
+U  = overall unclassified rate
+older60 = share aged 60+ in 2012 (the value in the 18th-election data, used as a proxy for every election)
+All three predictors standardized
+```
+
+**Persistence:** Pearson correlation of district log K between elections
+
+---
+
+## 5. Results
+
+### 5-1. K by election
+
+| | 18th | 19th | 20th | 21st |
+|---|---|---|---|---|
+| Counting units | 251 | 17,838 | 14,893 | 18,084 |
+| Unclassified rate | 3.22% | 3.78% | 5.13% | 2.32% |
+| Conservative unclassified rate | 3.68% | 5.07% | 5.60% | 2.61% |
+| Democratic unclassified rate | 2.67% | 3.22% | 4.70% | 2.13% |
+| K_agg | 1.394 | 1.606 | 1.204 | 1.230 |
+| K_MH [95% CI] | 1.435 [1.428, 1.442] | 1.563 [1.555, 1.570] | 1.271 [1.266, 1.276] | 1.303 [1.296, 1.310] |
+| Third candidate KX_MH | 4.41 | 1.19 | 0.96 | 1.01 |
+| District median K | 1.467 | 1.619 | 1.265 | 1.335 |
+| Random-effects K | 1.467 | 1.615 | 1.276 | 1.304 |
+| τ | 0.133 | 0.101 | 0.250 | 0.138 |
+| I² | 0.93 | 0.87 | 0.99 | 0.92 |
+| 95% prediction interval | 1.13–1.90 | 1.33–1.97 | 0.78–2.08 | 1.00–1.71 |
+
+![Figure 1](figures/fig1_k_by_election.png)
+
+**Interpretation**
+- In all four elections the K_MH confidence interval excludes 1
+- The 18th-election K of 1.394 matches the competition tutorial, confirming the same calculation
+- K_agg is often smaller than K_MH (18th, 20th, 21st). Pooling the whole country partly hides within-unit differences. Only the 19th goes the other way
+- The third-candidate KX is near 1 in the 19th to 21st elections. The 18th value of 4.41 combines several minor candidates and is not interpreted
+
+### 5-2. K_MH by vote type
+
+| Vote type | 19th | 20th | 21st |
+|---|---|---|---|
+| In-district early voting | 1.58 | 1.24 | 1.43 |
+| Out-of-district early voting | 1.48 | 1.35 | 1.21 |
+| Election day | 1.57 | 1.29 | 1.27 |
+
+![Figure 3](figures/fig3_unclassified_rate.png)
+
+**Interpretation**
+- K > 1 for every vote type, so the pattern is not specific to one way of voting
+- The order among vote types changes by election. In-district early voting is highest in the 21st (1.43) but lowest in the 20th
+- The 18th is excluded because it has no split by vote type
+
+### 5-3. District distribution and persistence
+
+![Figure 2](figures/fig2_district_spread.png)
+
+| Correlation | 19th | 20th | 21st |
+|---|---|---|---|
+| 18th | 0.44 | 0.28 | 0.54 |
+| 19th | | 0.24 | 0.48 |
+| 20th | | | 0.38 |
+
+![Figure 5](figures/fig5_persistence_18_21.png)
+
+**Interpretation**
+- Within each election, district differences in K are too large to be sampling error (I² 0.87 or higher)
+- Districts with high K tend to have high K in other elections too
+- Correlations involving the 20th are lowest. Districts with reading errors and lower coverage both pull these correlations down
+
+### 5-4. Regional characteristics and K
+
+| Standardized coefficient | 18th | 19th | 20th | 21st |
+|---|---|---|---|---|
+| R1 | 0.064*** | 0.070*** | 0.085*** | 0.116*** |
+| older60 | 0.035** | −0.028 | −0.115 | 0.008 |
+| U | −0.050*** | −0.059** | 0.167 | −0.005 |
+| Weighted R² | 0.26 | 0.40 | 0.30 | 0.45 |
+| Districts | 251 | 245 | 214 | 244 |
+
+\*\*\* p < 0.001, \*\* p < 0.01
+
+![Figure 4](figures/fig4_logk_vs_r1.png)
+
+| K_MH by region | 18th | 19th | 20th | 21st |
+|---|---|---|---|---|
+| Honam (Gwangju, Jeonbuk, Jeonnam) | 1.31 | 1.28 | 1.26 | 1.05 |
+| Yeongnam (Daegu, Gyeongbuk, Busan, Ulsan, Gyeongnam) | 1.55 | 1.55 | 1.34 | 1.40 |
+| Rest of the country | 1.41 | 1.58 | 1.25 | 1.29 |
+
+**Interpretation**
+- K is larger where the conservative candidate's share is higher. The R1 coefficient is positive in all four elections
+- K > 1 even in Honam, and it is largest in Yeongnam. Honam in the 21st (1.05) is closest to 1
+- The 60-and-over share changes direction by election. Because it is a 2012 proxy, this analysis cannot judge an age effect
+
+### 5-5. Winner as reference: final margin and the winner's gain in unclassified votes
+
+| | 18th | 19th | 20th | 21st |
+|---|---|---|---|---|
+| Winner / runner-up | Park Geun-hye / Moon Jae-in | Moon Jae-in / Hong Joon-pyo | Yoon Suk-yeol / Lee Jae-myung | Lee Jae-myung / Kim Moon-soo |
+| Official final margin | 1,080,496 | 5,570,951 | 247,077 | 2,891,874 |
+| Winner's unclassified votes | 559,138 | 428,417 | 708,851 | 358,604 |
+| Runner-up's unclassified votes | 374,615 | 396,292 | 596,139 | 370,286 |
+| Raw difference | +184,523 | +32,125 | +112,712 | −11,682 |
+| Excess | +69,320 | −73,346 | +67,798 | −38,164 |
+| Winner-referenced K_MH | 1.435 | 0.640 | 1.271 | 0.767 |
+| Data coverage of the two candidates' official vote | 96.0% | 99.2% | 77.8% | 98.0% |
+
+```
+Raw difference = Σ W_rc − Σ L_rc                             W = winner, L = runner-up
+Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
+         votes the winner received beyond what a split of unclassified ballots
+         in proportion to classified ballots within counting unit i would give
+         (district level for the 18th)
+```
+
+**Interpretation**
+- The raw difference depends on vote size. Moon Jae-in in the 19th has a raw difference of +32,125, but an excess of −73,346 once vote shares are accounted for
+- K or the excess is the better measure of who benefited. By that measure the winner benefited in the 18th and 20th
+- 18th: even if every unclassified assignment were reversed, the raw difference of 184,523 falls short of the 1,080,496 margin. The criterion is not whether the result could flip but whether the beneficiary is the winner
+- 20th: the data cover only 77.8% of the official vote, so the gain is a lower bound. Scaling up on the assumption that uncovered areas resemble covered ones gives a raw difference of about 145,000 and an excess of about 87,000, both below the 247,077 margin. This assumption is weak because Busan and Jeju are missing
+- Of the 1,054,343 unclassified ballots in the 18th, 107,138 invalid ballots were not assigned to any candidate and are excluded from these calculations
+
+### 5-6. Sensitivity
+
+| Condition | K_MH |
+|---|---|
+| 20th main analysis (grade A or better) | 1.271 |
+| 20th A+nec only | 1.241 |
+| 20th including grade B | 1.270 |
+| 20th excluding the 11 districts above the official count | 1.253 |
+| 21st main analysis (transcription) | 1.303 |
+| 21st machine reading, grade A or better | 1.305 |
+| 21st machine reading, A+nec only | 1.302 |
+| 19th excluding the 5 subtotal-mismatch districts | 1.564 |
+
+**Interpretation:** changing the data-quality conditions moves K_MH by 0.03 or less. The conclusions hold
+
+---
+
+## 6. Alternative explanations
+
+**What the final total does and does not tell us**
+- 18th: classified + unclassified + hand-counted = official vote; 20th and 21st: classified + recheck = final. This means no ballots were lost
+- Unclassified ballots include invalid ballots and ambiguous ballots (marked in another candidate's box, or across two boxes). A person decides which candidate each goes to, and that assignment is itself something to verify
+- If the sorter misclassifies a ballot into another candidate's bundle, it never shows up in the unclassified count and stays in the final count
+- The final total is therefore not evidence that sorting and assignment were accurate
+
+**Paths that could produce K > 1**
+
+| Path | Evidence in this analysis | Judgment |
+|---|---|---|
+| Different marking habits (stamp position, smudging, marks across two boxes) | No data on marking habits by voter group | Cannot be ruled out |
+| Age composition | 2012 proxy shows no consistent direction | Unresolved |
+| Ballot position (candidate number) | C was number 1 in the 18th and number 2 in the 19th–21st; K > 1 in both cases | Ballot order alone is a poor explanation |
+| Invalid-ballot rulings | Invalid ballots are excluded from K, but invalid rulings and candidate assignment happen in the same recheck process | To be verified together with the recheck assignment |
+| Sorter settings and operation | Regional differences and persistence of K exist, but there is no equipment information | Unresolved |
+| Recheck assignment | No record that separates candidate votes before and after assignment | Cannot be judged from this data alone |
+| Deliberate manipulation | No data that directly show or rule out a manipulation path | Cannot be judged from this data alone |
+
+---
+
+## 7. Limitations
+
+- The 18th has only district-level data, so no counting-unit stratification or vote-type analysis
+- The 20th is a machine reading covering only 77.8% of the official vote, with no data for Busan or Jeju
+- The age variable is from 2012 and does not reflect 13 years of population change
+- The cause of the 18th-election third-candidate KX of 4.41 is not identified
+- In all four elections, unclassified and recheck ballots include invalid ballots. K uses only ballots assigned to candidates after recheck, so it takes the assignment as given
+- K_MH confidence intervals that ignore correlation between counting units may be too narrow. This is why district random-effects results are shown alongside
+
+---
+
+## 8. Neutrality and AI use
+
+**Neutrality**
+- The analysis neither supports nor opposes any candidate, party or interpretation of the result
+- Every number comes with its data source and calculation, and the reproduction code is public
+- Conclusions are stated only as far as the data support them
+
+**AI use**
+- Claude (Anthropic) carried out the whole process: analysis design, code, verification, figures and report writing
+- Claude also read the 10 original tally-sheet images directly for the check in V5
+- Gyver made the analysis request and decided how to enter
+
+---
+
+## 9. Files
+
+- `code/`: the five reproduction steps
+- `data/raw/`: 9 raw files and their hashes
+- `data/derived/units.csv`: combined counting-unit table for the four elections
+- `verification/`: verification results V1–V5
+- `results/`: K estimates, winner-referenced margin and gain, sensitivity, district log K, meta-regression, correlations, regional blocs
+- `figures/`: 5 figures
