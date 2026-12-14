@@ -1,0 +1,126 @@
+# Longitudinal analysis of unclassified ballots in Korea's 18th–21st presidential elections: reproduction guide
+
+[한국어](README.md) | **English**
+
+- Report: `report_ko.md` (Korean)
+- Environment: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, Nanum Gothic font
+- Reproducibility check: on 2026-12-12 the five steps below were rerun in an empty folder; the raw-data hashes and all 12 result CSVs were identical
+
+```bash
+pip install pandas numpy scipy statsmodels matplotlib
+sudo apt-get install fonts-nanum          # Korean font for the figures
+bash code/01_fetch.sh                     # step 1
+python3 -I code/02_build_units.py .       # step 2
+python3 -I code/03_verify.py .            # step 3
+python3 -I code/04_analysis.py .          # step 4
+python3 -I code/05_figures.py .           # step 5
+```
+
+- The code snippets below are shortened excerpts of each step. The code that actually runs is in the `code/` folder.
+
+---
+
+## Step 1. Download the raw data `code/01_fetch.sh`
+
+- Downloads the competition's 8 official public archive files and the verified 21st-election transcription
+- Writes the SHA-256 of each downloaded file to `SHA256SUMS.new` for comparison with `data/raw/SHA256SUMS`
+
+```bash
+BASE="https://storage.googleapis.com"
+for p in "${FILES[@]}"; do
+  out="$OUT/$(echo "$p" | tr '/' '_')"   # turn / in the path into _ for the file name
+  curl -fsS -o "$out" "$BASE/$p"
+done
+( cd "$OUT" && sha256sum *.csv > SHA256SUMS.new )
+```
+
+## Step 2. Put all four elections into one counting-unit table `code/02_build_units.py`
+
+- Output `data/derived/units.csv`: one row = one counting unit
+- Columns: election, province, district, vote type, classified votes (`_cl`) and unclassified votes (`_rc`) for candidate groups C, D, X and others, quality grade
+- Candidate groups: C = conservative candidate (18 Park Geun-hye, 19 Hong Joon-pyo, 20 Yoon Suk-yeol, 21 Kim Moon-soo), D = Democratic candidate (18 Moon Jae-in, 19 Moon Jae-in, 20 Lee Jae-myung, 21 Lee Jae-myung), X = third candidate
+
+```python
+# 20th/21st machine readings: grade A only where classified (g_cl) + recheck (g_rc) = final (g_fn) holds for C, D and X
+ok = status.isin(["ok", "ok_reread"]) & constraint_pass
+arith = all((cl[k] + rc[k] == fn[k]) for k in ["C", "D", "X"])
+quality = np.where(ok & arith & nec_agree, "A+nec", np.where(ok & arith, "A", "B"))
+
+# Remove duplicate scans: keep one page when the district and 9 key numbers are identical
+key = ["sido", "sigungu", "C_cl", "D_cl", "X_cl", "C_rc", "D_rc", "X_rc", "O_cl"]
+units = units[~(units.duplicated(key) & (units.C_cl + units.D_cl > 20))]
+```
+
+- Vote type is read from each page title with a regular expression, which also handles OCR variants of the same label
+
+## Step 3. Verification `code/03_verify.py`
+
+- Outputs `verification/summary.txt`, `checks.csv` and others. Results are summarized in section 3 of the report
+
+```python
+def check(name, expected, observed, tol=0):
+    ok = abs(expected - observed) <= tol
+    log(f"[{'PASS' if ok else 'FAIL'}] {name}: expected {expected:,} observed {observed:,}")
+
+# V1 example: does the 18th-election file total equal the official national vote?
+check("18 file total Park = official national Park", official(18, "박근혜"), k18["계_박근혜"].sum())
+```
+
+- V5, the check against original tally-sheet images, is done by reading the images, so instead of code it is recorded in `verification/v5_image_sample.csv` with each page's address and the values read
+
+## Step 4. Estimation `code/04_analysis.py`
+
+- Mantel–Haenszel K stratified by counting unit, with a 95% confidence interval
+
+```python
+def mh(a, b, c, d):                 # a=C_rc b=C_cl c=D_rc d=D_cl (arrays per unit)
+    n = a + b + c + d
+    R, S = a * d / n, b * c / n     # per-unit contributions
+    K = R.sum() / S.sum()
+    # 95% interval for log K from the Robins–Breslow–Greenland variance
+```
+
+- District log K and a DerSimonian–Laird random-effects summary
+
+```python
+y = np.log(C_rc * D_cl / (C_cl * D_rc))         # district log K
+v = 1/C_rc + 1/C_cl + 1/D_rc + 1/D_cl           # variance
+t2 = max(0, (Q - df) / (sum(w) - sum(w**2)/sum(w)))   # tau^2
+```
+
+- Meta-regression: weights `1/(v+τ²)`, HC3 standard errors, standardized predictors
+
+```python
+sm.WLS(y, sm.add_constant(Z[["older60", "R1", "U"]]), weights=1/(v + t2)).fit(cov_type="HC3")
+```
+
+- Winner-based comparison: each election's official final margin beside the winner's gain in unclassified votes
+
+```python
+net_raw = W_rc.sum() - L_rc.sum()                                  # W = winner, L = runner-up
+excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # gain beyond the classified-vote split, per unit
+```
+
+- Outputs
+
+| File | Contents |
+|---|---|
+| `results/k_by_election_votetype.csv` | Unclassified rate, K_agg, K_MH, KX and random-effects summary by election and vote type |
+| `results/sensitivity.csv` | K_MH under different data-quality conditions |
+| `results/district_logk.csv` | Log K by district |
+| `results/meta_regression.csv` | Meta-regression coefficients |
+| `results/district_logk_corr.csv` | Correlation of district log K between elections |
+| `results/k_by_region_bloc.csv` | K_MH for Honam, Yeongnam and the rest |
+| `results/winner_margin_vs_unclassified.csv` | Winner-based final margin, raw difference and excess in unclassified votes, winner-based K |
+
+## Step 5. Figures `code/05_figures.py`
+
+| Figure | Contents |
+|---|---|
+| `fig1_k_by_election.png` | K_agg and K_MH by election with 95% confidence intervals |
+| `fig2_district_spread.png` | Distribution of district K and the 95% prediction interval |
+| `fig3_unclassified_rate.png` | Unclassified rate by candidate group and vote type |
+| `fig4_logk_vs_r1.png` | District log K against R1, the conservative candidate's share |
+| `fig5_persistence_18_21.png` | District log K, 18th vs 21st election |
+
+- Colors: conservative group orange, Democratic group blue, third candidate aqua. Every figure carries value labels, and the report repeats the numbers in tables. Figure labels are in Korean.

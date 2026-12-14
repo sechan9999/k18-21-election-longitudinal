@@ -1,5 +1,7 @@
 # 18~21대 대선 미분류 패턴 종단 분석: 재현 안내
 
+**한국어** | [English](README.en.md)
+
 - 보고서: `report_ko.md`
 - 환경: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, 나눔고딕 글꼴
 - 재현 확인: 2026-12-12 빈 폴더에서 아래 5단계를 다시 실행해 원자료 해시와 결과 CSV 12개가 모두 같음을 확인
@@ -89,6 +91,13 @@ t2 = max(0, (Q - df) / (sum(w) - sum(w**2)/sum(w)))   # τ²
 
 ```python
 sm.WLS(y, sm.add_constant(Z[["older60", "R1", "U"]]), weights=1/(v + t2)).fit(cov_type="HC3")
+```
+
+- 당선자 기준 비교: 선거별 공식 최종 격차와 미분류 표의 당선자 수혜량
+
+```python
+net_raw = W_rc.sum() - L_rc.sum()                                  # W = 당선자, L = 2위
+excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # 개표단위 안 분류 비율을 넘는 몫
 ```
 
 - 출력
