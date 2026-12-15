@@ -6,15 +6,15 @@
 - Entry type: a reference analysis outside the prize judging, chosen to avoid a fairness issue because the entrant is connected to the host
 - Authorship: analysis and writing by Claude at Gyver's request. AI use is described in section 8
 - Reproduction: the step-by-step commands in `README.en.md` regenerate everything from the raw-data download to the figures
-- Update (2026-12-15): the 18th-election transcription was checked against the official precinct-level results and misread unclassified values were corrected. The 18th-election main K_MH moved from 1.356 to 1.378 (Section 3, V1c and V1e; Section 5-6)
+- Update (2026-12-15): the 18th-election transcription was checked against the official precinct-level results and misread unclassified values were corrected. The 18th-election main K_MH moved from 1.356 to 1.379 (Section 3, V1c, V1e and V1f; Section 5-6). The correction rule is frozen against an image reference table
 
 ---
 
 ## 0. Summary
 
 **With the conservative candidate as reference, conservative ballots fell into the unclassified pile more often than Democratic ballots in all four elections**
-- Mantel–Haenszel K within counting units: 18th 1.378, 19th 1.563, 20th 1.271, 21st 1.303
-- The 18th-election value is corrected against the official precinct counts. The raw transcription gives 1.356, and the sheets that already match the official counts give 1.382 (Section 3, V1c; Section 5-6)
+- Mantel–Haenszel K within counting units: 18th 1.379, 19th 1.563, 20th 1.271, 21st 1.303
+- The 18th-election value is corrected against the official precinct counts. The raw transcription gives 1.355, and the sheets that already match the official counts give 1.383 (Section 3, V1c and V1f; Section 5-6)
 - The direction depends on the reference candidate. With the conservative candidate as reference, K > 1 in all four elections
 - With the winner as reference, K > 1 for Park Geun-hye in the 18th (1.38) and Yoon Suk-yeol in the 20th (1.27), and K < 1 for Moon Jae-in in the 19th (0.64) and Lee Jae-myung in the 21st (0.77)
 - That unclassified ballots are added into the final count means only that no ballots were lost. It does not mean that sorting and the recheck assignment were accurate
@@ -108,26 +108,27 @@
 **V1c. 18th: transcription vs official precinct-level results (added 2026-12-15)**
 - Data: the NEC precinct-level results (`data/raw/k18-archive_results_results.csv`), with electorate, ballots cast and votes by candidate for each precinct
 - Scope: the 11,236 grade-A-or-better sorter-form sheets
-- Precinct matching (`code/02a_k18_match_official.py`), in order, with results
-  - Precinct name on the sheet label as written: 9,457 sheets
-  - Name after spelling normalisation: 1,091 sheets
-  - The unique precinct in the same district with the same electorate and ballots cast: 670 sheets
-  - Name similarity within the same precinct number: 7 sheets
-  - Name matched but the numbers pointed to another precinct, so the label was corrected: 1 sheet
-  - Not matched: 10 sheets
-- Vote type: election day 11,191 sheets, absentee 35, overseas 10
+- Precinct matching (`code/02a_k18_match_official.py`): within each district, a score matrix of sheets × official precincts, solved as a one-to-one assignment (Hungarian)
+  - Score = 4·[same electorate] + 4·[same ballots cast] + 1.5·[one digit off] + 3·jamo similarity (name) + 1·[same precinct number] + 1·[same candidate total]
+  - Accepted when the score is at least 5 and at least 1 above the runner-up
+  - Result: 11,235 sheets assigned, 1 not matched (Yeongcheon Buam-dong, no numbers). The 11,226 sheets also matched by the former name-first method get the same precinct in every case
+- Vote type: election day 11,190 sheets, absentee 36, overseas 10
 - Why names did not match: no English spellings were involved
   - Transcription typos: "투표구" (precinct) read as 두표구, 부표구 or 루표구; 읍, 면 and 동 misread as similar characters; misspelled neighbourhood names (e.g. 대면 for 대연, 문헌 for 문현, 갑만 for 감만)
   - Labels with only the district name and no precinct name, single-polling-station names ("XX면투표소"), and absentee or overseas sheets
   - A bug in this analysis's name-extraction rule, which attached the heading "제18대 대통령선거" to the name (fixed)
   - Among district names, only Sejong is spelled differently (official "세종특별자치시")
-- Result: of 11,225 matched precincts, 1,102 (9.8%) have a candidate total that differs from the official count; 445 (4.0%) differ by more than 10 votes
+- Result: of 11,234 matched precincts, 1,104 (9.8%) have a candidate total that differs from the official count; 445 (4.0%) differ by more than 10 votes
 - On 98.8% of the mismatched sheets, ballots cast equals the official figure. The sheet is the right precinct and the difference is a reading difference
-- Types of mismatched candidate cells: 1–2 votes 384, one unclassified digit misread 325, checked value misread 164, unclassified digit count misread 143, one total digit misread 114, other 50
+- Types of mismatched candidate cells: 1–2 votes 349, one unclassified digit misread 327, unclassified digit count misread 147, one total digit misread 114, other 54, checked value misread 23
 - Gap in the grade-A rule: if the total is misread and the unclassified value is read to fit it, checked + unclassified = total still holds. Mismatch rate: grade A 7.6%, A-repaired 58.8%
-- Direction of the misreadings: on the mismatched sheets, transcribed unclassified values exceed the values implied by the official counts (Park Geun-hye 51,731 vs 45,755; Moon Jae-in 41,963 vs 33,395). The excess is larger for Moon Jae-in, so the uncorrected K is lower
-- Correction rule: for 1,064 sheets that are single-sheet election-day precincts, whose ballots cast equal the official figure and whose sorter values do not exceed the official totals, unclassified = official total − sorter value
-- Not corrected: 39 sheets with a ballots mismatch, multi-sheet precincts, absentee or overseas sheets. Sheets may be missing or ballots misread, so the transcribed values are kept
+- Direction of the misreadings: on the mismatched sheets, transcribed unclassified values exceed the values implied by the official counts (Park Geun-hye 45,738 vs 38,110; Moon Jae-in 36,998 vs 28,217). The excess is larger for Moon Jae-in, so the uncorrected K is lower
+- Correction rule (set from the V1f image readings and then frozen, without looking at K)
+  - Scope: single-sheet election-day precincts whose sheet ballots cast equal the official figure
+  - Sorter-column check: if the sum of candidate sorter values + unclassified count = ballots cast, the transcribed sorter values are trusted (97.3%)
+  - Trusted: unclassified = official total − sorter value. Not trusted: unclassified = official total − transcribed checked value
+  - If the result is below 0 or above 30% of the official total (99.9th percentile of clean sheets), the value is not corrected and is flagged (24 Park cells, 19 Moon cells)
+- Not corrected: 110 sheets in multi-sheet precincts, absentee or overseas, or with a ballots mismatch. Sheets may be missing or ballots misread, so the transcribed values are kept
 - Records: `data/derived/k18_precinct_match.csv` (matching and correction per sheet), `verification/v1c_k18_precinct_mismatch.csv` (mismatched sheets and types)
 
 **V1e. 18th: original tally-sheet images for mismatched sheets**
@@ -136,6 +137,18 @@
 - Causes: the pre-correction value was transcribed on 19 sheets; handwritten digits were misread on 18
 - Implication: the differences from the official counts arise in transcription, not at the count. This supports deriving unclassified values from the official totals
 - Record: `verification/v1e_k18_image_check.csv`
+
+**V1f. 18th: image reference table for the correction rule (added 2026-12-15)**
+- Purpose: to stop the value from changing each time a rule is added, the rule was set from image readings, which do not depend on K, and then frozen
+- Reading basis: checked + unclassified = total in each row, the column sums in the valid-votes row, and visible handwritten corrections
+- Design sample: 20 random cells from the 60 sheets where the former rule and a per-cell misreading-cost rule disagree
+  - Former rule right on 17 cells (total error 53 votes); per-cell cost rule right on 3
+  - The 3 cells the former rule got wrong all failed the sorter-column check, which was added to the frozen rule; it gets all 20 right
+- Holdout sample: 11 random cells drawn after the rule was frozen, from sheets where it differs from the former rule (one image failed to download)
+  - Frozen rule right on 7 (total error 7 votes); former rule right on 3 (total error 89 votes)
+  - Remaining errors are 1–3 votes per cell: a checked value that legitimately differs from the sorter by 1–2, or both values misread
+- Effect: 18th K_MH 1.378 → 1.379. Across rules it stays within 1.378–1.384 (Section 5-6)
+- Record: `verification/v1f_k18_image_reference.csv`
 
 **V2. 19th: counting-unit arithmetic**
 - After filling 412 blank cells with 0, classified + unclassified = total holds for all 5 candidates in all 17,838 units
@@ -215,11 +228,11 @@ All three predictors standardized
 |---|---|---|---|---|
 | Counting units | 11,236 | 17,838 | 14,893 | 18,084 |
 | Stratification unit | Counting unit (219 districts) | Counting unit | Counting unit | Counting unit |
-| Unclassified rate | 3.26% | 3.78% | 5.13% | 2.32% |
+| Unclassified rate | 3.25% | 3.78% | 5.13% | 2.32% |
 | Conservative unclassified rate | 3.67% | 5.07% | 5.60% | 2.61% |
-| Democratic unclassified rate | 2.76% | 3.22% | 4.70% | 2.13% |
-| K_agg | 1.345 | 1.606 | 1.204 | 1.230 |
-| K_MH [95% CI] | 1.378 [1.371, 1.385] | 1.563 [1.555, 1.570] | 1.271 [1.266, 1.276] | 1.303 [1.296, 1.310] |
+| Democratic unclassified rate | 2.75% | 3.22% | 4.70% | 2.13% |
+| K_agg | 1.348 | 1.606 | 1.204 | 1.230 |
+| K_MH [95% CI] | 1.379 [1.372, 1.386] | 1.563 [1.555, 1.570] | 1.271 [1.266, 1.276] | 1.303 [1.296, 1.310] |
 | Third candidate KX_MH | 4.05 | 1.19 | 0.96 | 1.01 |
 | District median K | 1.467 | 1.619 | 1.265 | 1.335 |
 | Random-effects K | 1.467 | 1.615 | 1.276 | 1.304 |
@@ -231,7 +244,7 @@ All three predictors standardized
 
 **Interpretation**
 - With the conservative candidate as reference, the K_MH confidence interval excludes 1 in all four elections
-- The 18th-election counting-unit-stratified K of 1.378 is below the former district-stratified 1.435, the national pooled 1.394 and the district median 1.467. The value depends on both the stratification level and the coverage. The "18th K = 1.5" cited by The Plan is close to district-median or regression-type summaries and does not contradict the pooled or stratified values
+- The 18th-election counting-unit-stratified K of 1.379 is below the former district-stratified 1.435, the national pooled 1.394 and the district median 1.467. The value depends on both the stratification level and the coverage. The "18th K = 1.5" cited by The Plan is close to district-median or regression-type summaries and does not contradict the pooled or stratified values
 - K_agg is often smaller than K_MH (18th, 20th, 21st). Pooling the whole country partly hides within-unit differences. Only the 19th goes the other way
 - The third-candidate KX is near 1 in the 19th to 21st elections. The 18th value of 4.05 (4.41 in the official district data) combines several minor candidates and is not interpreted
 
@@ -291,7 +304,7 @@ All three predictors standardized
 
 | K_MH by region | 18th | 19th | 20th | 21st |
 |---|---|---|---|---|
-| Honam (Gwangju, Jeonbuk, Jeonnam) | 1.29 | 1.28 | 1.26 | 1.05 |
+| Honam (Gwangju, Jeonbuk, Jeonnam) | 1.30 | 1.28 | 1.26 | 1.05 |
 | Yeongnam (Daegu, Gyeongbuk, Busan, Ulsan, Gyeongnam) | 1.42 | 1.55 | 1.34 | 1.40 |
 | Rest of the country | 1.38 | 1.58 | 1.25 | 1.29 |
 
@@ -301,6 +314,7 @@ All three predictors standardized
 - K is larger where the conservative candidate's share is higher. The R1 coefficient is positive in all four elections
 - K > 1 even in Honam. Yeongnam is largest in the 18th, 20th and 21st; in the 19th, the rest of the country (1.58) and Yeongnam (1.55) are close. Honam in the 21st (1.05) is closest to 1
 - In the uncorrected 18th-election transcription, Honam (1.41) exceeded Yeongnam (1.37); the correction reverses the order. Regional values are sensitive to transcription quality
+- This data cannot tell what causes the regional differences in K (residents' habits, sorter operation and so on). It only shows that K moves with the conservative candidate's vote share
 - The 60-and-over share changes direction by election. Because it is a 2012 proxy, this analysis cannot judge an age effect
 
 ### 5-5. Winner as reference: final margin and the winner's gain in unclassified votes
@@ -313,7 +327,7 @@ All three predictors standardized
 | Runner-up's unclassified votes | 374,615 | 396,292 | 596,139 | 370,286 |
 | Raw difference | +184,523 | +32,125 | +112,712 | −11,682 |
 | Excess | +69,320 | −73,346 | +67,798 | −38,164 |
-| Winner-referenced K_MH | 1.378 | 0.640 | 1.271 | 0.767 |
+| Winner-referenced K_MH | 1.379 | 0.640 | 1.271 | 0.767 |
 | Data coverage of the two candidates' official vote | 96.0% | 99.2% | 77.8% | 98.0% |
 
 ```
@@ -335,9 +349,9 @@ Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
 
 | Condition | K_MH |
 |---|---|
-| 18th counting units, grade A or better, corrected against official precincts (main analysis) | 1.378 |
-| 18th uncorrected transcription (former main analysis) | 1.356 |
-| 18th sheets matching the official precinct totals only (10,123 sheets) | 1.382 |
+| 18th counting units, grade A or better, corrected against official precincts (main analysis) | 1.379 |
+| 18th uncorrected transcription (former main analysis) | 1.355 |
+| 18th sheets matching the official precinct totals only (10,130 sheets) | 1.383 |
 | 18th election-day precincts only (excluding absentee and overseas) | 1.379 |
 | 18th official district stratification (former method) | 1.435 |
 | 20th main analysis (grade A or better) | 1.271 |
@@ -351,8 +365,9 @@ Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
 
 **Interpretation**
 - For the 19th–21st elections, changing the data-quality conditions moves K_MH by 0.03 or less
-- The corrected 18th value (1.378) and the value from sheets that already match the official counts (1.382) are nearly the same, so the correction rule does not create the result
-- Transcription misreadings pull the 18th value down by about 0.02 (uncorrected 1.356)
+- The corrected 18th value (1.379) and the value from sheets that already match the official counts (1.383) are nearly the same, so the correction rule does not create the result
+- The image-checked frozen rule, the former rule, the per-cell cost rule and sheets passing the sorter-column check all give 1.378–1.384 (V1f)
+- Transcription misreadings pull the 18th value down by about 0.02 (uncorrected 1.355)
 - For the 18th, K ranges from 1.36 to 1.44 depending on transcription quality and stratification level, so the direction and ordering are more robust than the exact value
 
 ### 5-7. Reference candidate and verification quantities
@@ -361,7 +376,7 @@ Changing the reference candidate reciprocates K. The Plan (Jeon Hee-kyung and Hy
 
 | Election | Conservative-reference K_agg | Conservative-reference K_MH | Winner-reference K_agg | Winner-reference K_MH |
 |---|---|---|---|---|
-| 18th | 1.394 | 1.378 | 1.394 | 1.378 |
+| 18th | 1.394 | 1.379 | 1.394 | 1.379 |
 | 19th | 1.606 | 1.563 | 0.623 | 0.640 |
 | 20th | 1.204 | 1.271 | 1.204 | 1.271 |
 | 21st | 1.230 | 1.303 | 0.813 | 0.767 |
@@ -428,7 +443,7 @@ The quantities below apply a proposed audit trigger: verification is called for 
 
 **AI use**
 - Claude (Anthropic) carried out the whole process: analysis design, code, verification, figures and report writing
-- Claude also read the original tally-sheet images directly for the checks in V5 (10 pages, 20th and 21st) and V1e (37 sheets, 18th)
+- Claude also read the original tally-sheet images directly for the checks in V5 (10 pages, 20th and 21st) V1e (37 sheets, 18th) and V1f (31 cells, 18th)
 - Gyver made the analysis request and decided how to enter
 
 ---
@@ -439,6 +454,6 @@ The quantities below apply a proposed audit trigger: verification is called for 
 - `data/raw/`: raw files and their hashes, including the 18th-election tally-sheet transcription (`k18_units_transcription.csv`)
 - `data/derived/units.csv`: combined counting-unit table for the four elections
 - `data/derived/k18_precinct_match.csv`: 18th-election sheet-to-precinct matching and corrected values
-- `verification/`: verification results V1–V6, including the 18th-election district reconciliation, 30-sheet hand check, precinct check (V1c) and image check (V1e)
+- `verification/`: verification results V1–V6, including the 18th-election district reconciliation, 30-sheet hand check, precinct check (V1c), image check (V1e) and the correction rule's image reference table (V1f)
 - `results/`: K estimates, winner-referenced margin and gain, reference-candidate and verification quantities (`reference_audit.csv`), sensitivity, district log K, meta-regression, Pearson and Spearman correlations, regional blocs
 - `figures/`: 5 figures in Korean and English

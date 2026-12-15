@@ -165,6 +165,17 @@ log(f"   원본 상황표 대조 {len(img)}장: 정정 반영 최종값 = 공식
 checks.append({"check": "18 원본 상황표 대조에서 최종값=공식 비율", "expected": 1.0,
                "observed": round(float(img.sheet_final_equals_official.mean()), 4), "pass": bool(img.sheet_final_equals_official.all())})
 
+# ---------------- V1f: 18대 보정 규칙의 원본 이미지 기준표 ----------------
+log("\n== V1f 18대 보정 규칙 대 원본 상황표 이미지 판독(verification/v1f_k18_image_reference.csv)")
+ref = pd.read_csv(VER / "v1f_k18_image_reference.csv", encoding="utf-8-sig")
+for smp, g in ref.groupby("sample"):
+    for col, nm in [("v1_unclass", "종전 규칙"), ("v3_unclass", "고정 규칙")]:
+        log(f"   {smp} {len(g)}칸 {nm}: 정답 {int((g[col] == g.truth_unclass).sum())}칸, "
+            f"오차 합 {int((g[col] - g.truth_unclass).abs().sum())}표")
+log("   판독 근거: 행별 확인 + 미분류 = 계, 유효투표수 계 행의 열 합계. design은 규칙 설계용, holdout은 규칙 고정 뒤 무작위 추출")
+checks.append({"check": "18 고정 규칙 검증 표본 정답 비율", "expected": None,
+               "observed": round(float((ref[ref["sample"] == "holdout"].v3_unclass == ref[ref["sample"] == "holdout"].truth_unclass).mean()), 4), "pass": None})
+
 # ---------------- V2: 19대 ----------------
 log("\n== V2 19대 분류기 운영내역(k19 data.csv)")
 d = pd.read_csv(RAW / "k19-archive_data.csv", low_memory=False)

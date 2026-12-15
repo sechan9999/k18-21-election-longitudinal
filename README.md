@@ -5,7 +5,7 @@
 - 보고서: `report_ko.md` (영어판 `report_en.md`)
 - 환경: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, 나눔고딕 글꼴
 - 재현 확인: 2026-12-12 빈 폴더에서 아래 5단계를 다시 실행해 원자료 해시와 결과 CSV 12개가 모두 같음을 확인
-- 18대 투표구 대조 보정(2026-12-15 추가): 2a단계에서 전사본을 선관위 투표구별 개표결과와 맞춰 오독한 미분류 값을 보정. 18대 주 분석 K_MH 1.356 → 1.378. 결과는 보고서 3절 V1c·V1e
+- 18대 투표구 대조 보정(2026-12-15 추가): 2a단계에서 전사본을 선관위 투표구별 개표결과와 맞춰 오독한 미분류 값을 보정. 18대 주 분석 K_MH 1.356 → 1.379. 보정 규칙은 원본 이미지 기준표(31칸)로 정한 뒤 고정. 결과는 보고서 3절 V1c·V1e·V1f
 - 18대 개표단위 전사본(2026-12-14 추가): 개표상황표 12,586장을 Gemini 2.5 Flash로 전사한 `data/raw/k18_units_transcription.csv`가 저장소에 포함됨. 재생성 스크립트는 `code/00_transcribe_k18_units.py`(Vertex AI 비용 약 $34, 이중 판독 포함). 2단계부터는 저장소 파일만으로 재현 가능
 
 ```bash
@@ -57,20 +57,23 @@ units = units[~(units.duplicated(key) & (units.C_cl + units.D_cl > 20))]
 
 ## 2a단계. 18대 전사본과 공식 투표구 대조 `code/02a_k18_match_official.py`
 
-- 출력 `data/derived/k18_precinct_match.csv`: 한 행 = 등급 A 이상 분류기 쪽 1장. 맞춘 투표구, 맞추기 방법, 보정 여부, 보정한 미분류 값
-- 2단계가 이 파일의 `C_rc_fixed`·`D_rc_fixed`를 18대 미분류 값으로 씀
+- 출력 `data/derived/k18_precinct_match.csv`: 한 행 = 등급 A 이상 분류기 쪽 1장. 맞춘 투표구, 배정 점수, 분류기 열 검증 결과, 보정한 분류·미분류 값
+- 2단계가 이 파일의 `C_cl_fixed`·`D_cl_fixed`·`C_rc_fixed`·`D_rc_fixed`를 18대 분류·미분류 값으로 씀
+- 규칙은 K값을 보지 않고 원본 이미지 판독(`verification/v1f_k18_image_reference.csv`)으로 정한 뒤 고정함
 
 ```python
-# 1) 쪽 라벨의 투표구 이름을 표기 정규화 (오타 '두표구'·'부표구' → '투표구' 등)
-lab = re.sub(r"(제\d+)[투두부루무토주]?[표포프로호]구?$", r"\1투표구", lab)
+# 1) 투표구 맞추기: 구·시·군 안에서 쪽 x 공식 투표구 점수표 -> 일대일 배정
+score = 4*(elec == off_elec) + 4*(cast == off_cast) + 1.5*(한_자리_차이) + 3*jamo_sim(lab, tg) + ...
+rows, cols = linear_sum_assignment(-score)          # 점수 5 이상, 2순위와 1 이상 차이만 채택
 
-# 2) 이름이 안 맞으면 같은 구·시·군 안에서 선거인수·투표수가 모두 같은 투표구 하나를 찾음
-cand = pool[(pool.dist == d) & (pool.off_elec == electorate) & (pool.off_cast == ballots_cast)]
+# 2) 분류기 열 검증: 인쇄된 운영부 값의 합 + 미분류수 = 투표수이면 운영부 전사값을 믿음
+sorter_ok = (sum_sorter + unclassified_total == ballots_cast)
 
-# 3) 한 쪽짜리 선거일 투표구이고 투표수가 공식과 같을 때만 미분류 = 공식 계 − 운영부 값
-fix = (~precinct_ok & (pages_in_precinct == 1) & cast_ok & (off_type == "선거일")
-       & (C_sorter <= off_C) & (D_sorter <= off_D))
-C_rc_fixed = np.where(fix, off_C - C_sorter, C_unclass)
+# 3) 공식 득표 T에 맞춰 미분류 계산 (한 쪽짜리 선거일 투표구, 쪽 투표수 = 공식 투표수)
+cl = np.where(sorter_ok, C_sorter, C_check)
+u = off_C - cl
+good = elig & (u >= 0) & (u <= 0.3 * off_C)          # 벗어나면 전사값 유지하고 표시
+C_rc_fixed = np.where(good, u, C_unclass)
 ```
 
 ## 3단계. 검증 `code/03_verify.py`

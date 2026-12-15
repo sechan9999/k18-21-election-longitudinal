@@ -1,25 +1,27 @@
-"""2a단계: 18대 개표상황표 전사본의 쪽을 선관위 투표구별 개표결과에 맞추고, 공식 계와 어긋난 미분류를 보정한다.
+"""2a단계: 18대 개표상황표 전사본의 쪽을 선관위 투표구별 개표결과에 맞추고, 미분류를 공식 득표에 맞춰 보정한다.
+규칙은 K값을 보지 않고 원본 상황표 이미지 판독(verification/v1f)으로 정한 뒤 고정했다.
 
-투표구 맞추기(순서대로)
-  1) exact      : 라벨에서 추출한 투표구 이름이 공식 이름과 같음
-  2) normalized : 전사 오타를 고친 뒤 같음(접두어 '제18대 대통령선거'·구시군명 제거, 두표구·부표구·루표구→투표구, 지N→제N 등)
-  3) numbers    : 같은 구시군 안에서 선거인수·투표수가 모두 같은 공식 행이 하나뿐임(국내부재자·재외 행 포함)
-  4) fuzzy_name : 같은 구시군·같은 제N투 번호에서 이름 유사도 0.6 이상인 후보가 하나뿐임
-미분류 보정
-  공식 계와 어긋난 선거일 투표구가 한 쪽뿐이고 그 쪽 투표수가 공식 투표수와 같으면
-  미분류 = 공식 득표 − 분류기 운영부(기계 인쇄값). 투표수가 다르면 다른 쪽이 빠졌거나 투표수를 잘못 읽은 것이어서 보정하지 않음
-  근거: 원본 상황표 37장 대조(verification/v1e) 결과 상황표 최종값(정정 반영)이 모두 공식 결과와 같음.
-  불일치는 정정 전 값 판독과 손글씨 숫자 오독에서 생김.
+1) 투표구 맞추기: 구시군 안에서 쪽 x 공식 투표구 점수표를 만들고 Hungarian 일대일 배정
+   점수 = 4·[선거인수 같음] + 4·[투표수 같음] + 1.5·[선거인수 한 자리 차이] + 1.5·[투표수 한 자리 차이]
+        + 3·자모 유사도(라벨, 공식 이름) + 1·[제N 번호 같음] + 1·[박근혜 계 같음] + 1·[문재인 계 같음]
+   채택: 점수 >= 5. 2순위 후보와 점수 차 < 1이면 'ambiguous'(보정하지 않음)
+2) 분류기 열 검증: Σ후보별 운영부 + 미분류수(⑭) = 투표수 이면 운영부 전사값을 믿음
+3) 미분류 보정(한 쪽짜리 선거일 투표구, 쪽 투표수 = 공식 투표수일 때만)
+   운영부를 믿을 때  : 미분류 = 공식 득표 − 운영부, 분류 = 운영부
+   운영부를 못 믿을 때: 미분류 = 공식 득표 − 전사된 확인값, 분류 = 확인값
+   미분류가 0 미만이거나 공식 득표의 30%(깨끗한 쪽 99.9 백분위)를 넘으면 보정하지 않고 표시만 함
+검증: 설계 표본 20칸 20칸 정답, 규칙 고정 뒤 뽑은 검증 표본 11칸 7칸 정답(오차 합 7표, 종전 규칙 89표)
 출력: data/derived/k18_precinct_match.csv
 사용법: python3 -I code/02a_k18_match_official.py <repo_root>
 """
 import re
 import sys
-import difflib
+import unicodedata
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import linear_sum_assignment
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 RAW, DER = ROOT / "data/raw", ROOT / "data/derived"
@@ -28,34 +30,46 @@ SIDO = {"서울특별시": "서울", "부산광역시": "부산", "대구광역�
         "대전광역시": "대전", "울산광역시": "울산", "세종특별자치시": "세종", "경기도": "경기", "강원도": "강원",
         "충청북도": "충북", "충청남도": "충남", "전라북도": "전북", "전라남도": "전남", "경상북도": "경북",
         "경상남도": "경남", "제주특별자치도": "제주"}
-OTH = ["박종선", "김소연", "강지원", "김순자"]
+CANDS = ["박근혜", "문재인", "박종선", "김소연", "강지원", "김순자"]
+U_SHARE_MAX = 0.3
 
-# 공식 투표구 행 + 구시군별 국내부재자·재외·잘못투입 행
-o = pd.read_csv(RAW / "k18-archive_results_results.csv")
-o = o[(o["구시군"] != "합계") & ~o["투표구"].isin(["소계", "합계"])].copy()
-o = o[o["투표구"].notna() | o["읍면동"].isin(["국내부재자투표", "재외투표", "잘못 투입·구분된 투표지"])].copy()
-o["sido"] = o["시도"].map(SIDO)
-o["dist"] = o["구시군"].str.replace(" ", "").replace({"세종특별자치시": "세종시"})
-o["tg"] = np.where(o["투표구"].notna(), o["투표구"].astype(str).str.replace(" ", ""), o["읍면동"].str.replace(" ", ""))
-o["off_type"] = o["읍면동"].map({"국내부재자투표": "부재자", "재외투표": "재외", "잘못 투입·구분된 투표지": "잘못투입"}).fillna("선거일")
-o["off_C"], o["off_D"] = o["새누리당 박근혜"], o["민주통합당 문재인"]
-o["off_X"] = o[[f"무소속 {c}" for c in OTH]].sum(axis=1)
-o["off_inv"], o["off_elec"], o["off_cast"] = o["무효"], o["선거인수"], o["투표수"]
-keys = set(zip(o.sido, o.dist, o.tg))
 
-t = pd.read_csv(RAW / "k18_units_transcription.csv", encoding="utf-8-sig", low_memory=False)
-t = t[(t["form"] == "classifier") & t["grade"].isin(["A", "A-repaired"])].copy()
-t["dist"] = t["district_official"].astype(str).str.replace(" ", "")
+def lev(a, b):
+    a, b = str(a), str(b)
+    p = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        q = [i]
+        for j, cb in enumerate(b, 1):
+            q.append(min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (ca != cb)))
+        p = q
+    return p[-1]
+
+
+def dnum(x, y):
+    if pd.isna(x) or pd.isna(y):
+        return 3
+    return lev(int(x), int(y))
+
+
+def jamo(s):
+    return unicodedata.normalize("NFD", str(s))
+
+
+def jsim(a, b):
+    a, b = jamo(a), jamo(b)
+    if not a or not b:
+        return 0.0
+    return 1 - lev(a, b) / max(len(a), len(b))
 
 
 def norm(lab, dist):
     s = re.sub(r"\s", "", str(lab))
-    s = re.sub(r"[\[(][^\])]*[\])]$", "", s)              # (1/4), (재출력)
+    s = re.sub(r"[\[(][^\])]*[\])]$", "", s)
     s = s.replace("제18대대통령선거", "")
     if s.startswith(dist):
         s = s[len(dist):]
     s = re.sub(r"[,.]", "", s)
-    s = re.sub(r"(제\d+)[투두부루무토주]?[표포프로호]구?$", r"\1투표구", s)  # 두표구·부표구·루표구·부호구·투표 등
+    s = re.sub(r"(제\d+)[투두부루무토주]?[표포프로호]구?$", r"\1투표구", s)
     s = re.sub(r"[지저](\d+)투표구$", r"제\1투표구", s)
     s = re.sub(r"투표구$", "투", s)
     if "부재자" in s:
@@ -63,69 +77,102 @@ def norm(lab, dist):
     return s
 
 
-raw_tg = t["precinct_label"].astype(str).str.replace(" ", "").str.extract(r"([가-힣0-9·.]+?제\d+투)표구", expand=False)
-t["lab"] = [norm(a, b) for a, b in zip(t["precinct_label"], t["dist"])]
-t["tg"], t["method"] = None, None
-ex = np.array([(a, b, c) in keys for a, b, c in zip(t.sido, t.dist, raw_tg)])
-nm = np.array([(a, b, c) in keys for a, b, c in zip(t.sido, t.dist, t.lab)])
-t.loc[ex, "tg"], t.loc[ex, "method"] = raw_tg[ex], "exact"
-t.loc[~ex & nm, "tg"], t.loc[~ex & nm, "method"] = t.lab[~ex & nm], "normalized"
+def load():
+    o = pd.read_csv(RAW / "k18-archive_results_results.csv")
+    o = o[(o["구시군"] != "합계") & ~o["투표구"].isin(["소계", "합계"])].copy()
+    o = o[o["투표구"].notna() | o["읍면동"].isin(["국내부재자투표", "재외투표"])].copy()
+    o["sido"] = o["시도"].map(SIDO)
+    o["dist"] = o["구시군"].str.replace(" ", "").replace({"세종특별자치시": "세종시"})
+    o["tg"] = np.where(o["투표구"].notna(), o["투표구"].astype(str).str.replace(" ", ""), o["읍면동"].str.replace(" ", ""))
+    o["tg"] = o["tg"].str.replace(r"투표구$", "투", regex=True)
+    o["off_type"] = o["읍면동"].map({"국내부재자투표": "부재자", "재외투표": "재외"}).fillna("선거일")
+    o = o.rename(columns={"새누리당 박근혜": "off_C", "민주통합당 문재인": "off_D", "선거인수": "off_elec", "투표수": "off_cast"})
+    o = o.reset_index(drop=True)
+    t = pd.read_csv(RAW / "k18_units_transcription.csv", encoding="utf-8-sig", low_memory=False)
+    t = t[(t["form"] == "classifier") & t["grade"].isin(["A", "A-repaired"])].copy().reset_index(drop=True)
+    t["dist"] = t["district_official"].astype(str).str.replace(" ", "")
+    t["lab"] = [norm(a, b) for a, b in zip(t["precinct_label"], t["dist"])]
+    return o, t
 
-og = o.groupby(["sido", "dist"])
-for i in t.index[t["tg"].isna()]:
-    r = t.loc[i]
-    if (r.sido, r.dist) not in og.groups:
-        continue
-    c = og.get_group((r.sido, r.dist))
-    num = c[(c.off_elec == r.electorate) & (c.off_cast == r.ballots_cast)]
-    if len(num) == 1:
-        t.at[i, "tg"], t.at[i, "method"] = num.tg.iloc[0], "numbers"
-        continue
-    m = re.search(r"제(\d+)투$", r.lab)
-    if m:
-        cc = c[c.tg.str.endswith(f"제{m.group(1)}투")]
-        if len(cc):
-            s = cc.tg.map(lambda x: difflib.SequenceMatcher(None, r.lab, x).ratio())
-            j = s.idxmax()
-            if s[j] >= 0.6 and (s >= s[j] - 0.05).sum() == 1:
-                t.at[i, "tg"], t.at[i, "method"] = cc.tg[j], "fuzzy_name"
-t["method"] = t["method"].fillna("unmatched")
-# 5) 이름으로 맞췄지만 선거인수·투표수가 둘 다 공식과 다르면, 숫자로 하나뿐인 다른 투표구가 있을 때 그쪽으로 바꿈(라벨 번호 오기)
-ref = o.set_index(["sido", "dist", "tg"])[["off_elec", "off_cast"]]
-for i in t.index[t["method"].isin(["exact", "normalized", "fuzzy_name"])]:
-    r = t.loc[i]
-    e, c0 = ref.loc[(r.sido, r.dist, r.tg)]
-    if pd.isna(r.electorate) or (r.electorate == e) or (r.ballots_cast == c0):
-        continue
-    c = og.get_group((r.sido, r.dist))
-    num = c[(c.off_elec == r.electorate) & (c.off_cast == r.ballots_cast)]
-    if len(num) == 1 and num.tg.iloc[0] != r.tg:
-        t.at[i, "tg"], t.at[i, "method"] = num.tg.iloc[0], "numbers_override"
 
-# 투표구 단위 합계와 공식 비교
-t = t.merge(o[["sido", "dist", "tg", "off_type", "off_C", "off_D", "off_X", "off_inv", "off_elec", "off_cast"]],
-            on=["sido", "dist", "tg"], how="left")
-t["pages_in_precinct"] = t.groupby(["sido", "dist", "tg"])["filename"].transform("size")
-grp = t.groupby(["sido", "dist", "tg"])
-t["sumC"], t["sumD"] = grp["박근혜_total"].transform("sum"), grp["문재인_total"].transform("sum")
-matched = t["method"] != "unmatched"
-t["precinct_ok"] = matched & (t.sumC == t.off_C) & (t.sumD == t.off_D)
-t["sum_cast"] = grp["ballots_cast"].transform("sum")
-t["cast_ok"] = t.sum_cast == t.off_cast   # 쪽 투표수 합 = 공식 투표수: 투표구 전체를 덮는 쪽
-# 보정 조건: 선거일 투표구, 쪽 하나, 그 쪽이 투표구 전체를 덮음(투표수 일치), 운영부 값이 공식 득표를 넘지 않음
-t["fix"] = (matched & ~t.precinct_ok & (t.pages_in_precinct == 1) & t.cast_ok & (t.off_type == "선거일")
-            & (t["박근혜_sorter"] <= t.off_C) & (t["문재인_sorter"] <= t.off_D))
-t["C_rc_fixed"] = np.where(t.fix, (t.off_C - t["박근혜_sorter"]).clip(lower=0), t["박근혜_unclass"])
-t["D_rc_fixed"] = np.where(t.fix, (t.off_D - t["문재인_sorter"]).clip(lower=0), t["문재인_unclass"])
+def num_of(s):
+    m = re.search(r"제(\d+)투$", str(s))
+    return m.group(1) if m else None
+
+
+def score_block(tp, op):
+    S = np.zeros((len(tp), len(op)))
+    on = [num_of(x) for x in op.tg]
+    for i, r in enumerate(tp.itertuples()):
+        rn = num_of(r.lab)
+        for j, q in enumerate(op.itertuples()):
+            s = 0.0
+            de, dc = dnum(r.electorate, q.off_elec), dnum(r.ballots_cast, q.off_cast)
+            s += 4 * (de == 0) + 1.5 * (de == 1) + 4 * (dc == 0) + 1.5 * (dc == 1)
+            s += 3 * jsim(r.lab, q.tg)
+            s += 1 * (rn is not None and rn == on[j])
+            s += 1 * (r._asdict().get("C_total") == q.off_C) + 1 * (r._asdict().get("D_total") == q.off_D)
+            S[i, j] = s
+    return S
+
+
+def match(o, t, cap=2, thr=5.0, margin=1.0):
+    t = t.rename(columns={"박근혜_total": "C_total", "문재인_total": "D_total"})
+    t["tg2"], t["score"], t["second"], t["mstatus"] = None, np.nan, np.nan, "unmatched"
+    for (sd, ds), tp in t.groupby(["sido", "dist"]):
+        op = o[(o.sido == sd) & (o.dist == ds)]
+        if op.empty:
+            continue
+        S = score_block(tp, op)
+        Sx = np.hstack([S] + [S - 0.5 * k for k in range(1, cap)])   # 같은 투표구에 둘째 쪽은 0.5 감점
+        ri, ci = linear_sum_assignment(-Sx)
+        srt = np.sort(S, axis=1)
+        for a, b in zip(ri, ci):
+            j = b % S.shape[1]
+            idx = tp.index[a]
+            best, sec = S[a, j], (srt[a, -2] if S.shape[1] > 1 else 0)
+            t.at[idx, "score"], t.at[idx, "second"] = best, sec
+            if best >= thr:
+                t.at[idx, "tg2"] = op.tg.iloc[j]
+                t.at[idx, "mstatus"] = "matched" if best - sec >= margin else "ambiguous"
+    return t.rename(columns={"C_total": "박근혜_total", "D_total": "문재인_total"})
+
+
+
+
+o, t = load()
+t = match(o, t)
+t = t.merge(o[["sido", "dist", "tg", "off_type", "off_C", "off_D", "off_elec", "off_cast"]],
+            left_on=["sido", "dist", "tg2"], right_on=["sido", "dist", "tg"], how="left")
+ok = t.mstatus == "matched"
+t["pages_in_precinct"] = t.groupby(["sido", "dist", "tg2"])["image_path"].transform("size")
+grp = t.groupby(["sido", "dist", "tg2"])
+t["precinct_ok"] = ok & (grp["박근혜_total"].transform("sum") == t.off_C) & (grp["문재인_total"].transform("sum") == t.off_D)
+t["cast_ok"] = grp["ballots_cast"].transform("sum") == t.off_cast
+elig = ok & (t.pages_in_precinct == 1) & (t.off_type == "선거일") & (t.ballots_cast == t.off_cast)
+ss = sum(t[f"{c}_sorter"].fillna(0) for c in CANDS)
+t["sorter_ok"] = ss + t["unclassified_total"].fillna(-9) == t["ballots_cast"]
+fixed_any = pd.Series(False, index=t.index)
+for cand, T, k in (("박근혜", "off_C", "C"), ("문재인", "off_D", "D")):
+    s, c, TT = t[f"{cand}_sorter"], t[f"{cand}_check"], t[T]
+    cl = np.where(t.sorter_ok, s, c)
+    u = TT - cl
+    good = elig & (u >= 0) & (u <= U_SHARE_MAX * TT)
+    t[f"{k}_cl_fixed"] = np.where(good, cl, s)
+    t[f"{k}_rc_fixed"] = np.where(good, u, t[f"{cand}_unclass"])
+    t[f"{k}_review"] = np.select([~elig, ~good, ~t.sorter_ok], ["not_eligible", "flagged_kept", "check_used"], "sorter_used")
+    fixed_any |= good & ((t[f"{k}_rc_fixed"] != t[f"{cand}_unclass"]) | (t[f"{k}_cl_fixed"] != s))
+t["fix"] = fixed_any
+t["tg"], t["method"] = t["tg2"], t["mstatus"]
 t["vote_type"] = t["off_type"].fillna("선거일")
-out = t[["image_path", "filename", "sido", "dist", "precinct_label", "tg", "method", "vote_type", "pages_in_precinct",
-         "precinct_ok", "cast_ok", "fix", "박근혜_unclass", "문재인_unclass", "C_rc_fixed", "D_rc_fixed",
+out = t[["image_path", "filename", "sido", "dist", "precinct_label", "tg", "method", "score", "second", "vote_type",
+         "pages_in_precinct", "precinct_ok", "cast_ok", "sorter_ok", "fix", "C_review", "D_review",
+         "박근혜_unclass", "문재인_unclass", "C_cl_fixed", "C_rc_fixed", "D_cl_fixed", "D_rc_fixed",
          "electorate", "ballots_cast", "off_elec", "off_cast", "off_C", "off_D"]]
 out.to_csv(DER / "k18_precinct_match.csv", index=False, encoding="utf-8-sig")
-print("쪽", len(t), "| 방법별", t["method"].value_counts().to_dict())
+print("쪽", len(t), "| 배정", t["mstatus"].value_counts().to_dict())
 print("투표 종류", t["vote_type"].value_counts().to_dict())
-mt = t[matched]
-pr = mt.drop_duplicates(["sido", "dist", "tg"])
-print(f"맞춘 투표구 {len(pr):,} / 공식 계와 어긋난 투표구 {int((~pr.precinct_ok).sum()):,} ({(~pr.precinct_ok).mean():.1%})"
-      f" / 보정한 쪽 {int(t.fix.sum()):,} / 어긋났지만 보정하지 않은 쪽 {int((matched & ~t.precinct_ok & ~t.fix).sum())}")
-print("이름으로 맞춘 쪽의 선거인수 일치율", round(((mt.electorate == mt.off_elec) | mt.electorate.isna())[mt.method != "numbers"].mean(), 4))
+print("분류기 열 검증 통과율", round(t.sorter_ok.mean(), 4))
+for k in "CD":
+    print(k, t[f"{k}_review"].value_counts().to_dict())
+print("값이 바뀐 쪽", int(t.fix.sum()))

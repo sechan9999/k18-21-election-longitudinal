@@ -5,7 +5,7 @@
 - Report: [`report_en.md`](report_en.md) (English), [`report_ko.md`](report_ko.md) (Korean)
 - Environment: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, Nanum Gothic font
 - Reproducibility check: on 2026-12-12 the five steps below were rerun in an empty folder; the raw-data hashes and all 12 result CSVs were identical
-- 18th-election precinct correction (added 2026-12-15): step 2a matches the transcription to the NEC precinct-level results and corrects misread unclassified values. The 18th-election main K_MH moves from 1.356 to 1.378. Results are in report Section 3, V1c and V1e
+- 18th-election precinct correction (added 2026-12-15): step 2a matches the transcription to the NEC precinct-level results and corrects misread unclassified values. The 18th-election main K_MH moves from 1.356 to 1.379. The correction rule was set from an image reference table (31 cells) and then frozen. Results are in report Section 3, V1c, V1e and V1f
 - 18th-election counting-unit transcription (added 2026-12-14): `data/raw/k18_units_transcription.csv`, transcribed from 12,586 tally sheets with Gemini 2.5 Flash, is included in the repository. The regeneration script is `code/00_transcribe_k18_units.py` (Vertex AI cost about $34 including double reading). From step 2 onward, reproduction uses repository files only
 
 ```bash
@@ -58,20 +58,23 @@ units = units[~(units.duplicated(key) & (units.C_cl + units.D_cl > 20))]
 
 ## Step 2a. Match the 18th transcription to official precincts `code/02a_k18_match_official.py`
 
-- Output `data/derived/k18_precinct_match.csv`: one row per grade-A-or-better sorter sheet, with the matched precinct, matching method, whether it was corrected, and the corrected unclassified values
-- Step 2 uses `C_rc_fixed` and `D_rc_fixed` from this file as the 18th-election unclassified values
+- Output `data/derived/k18_precinct_match.csv`: one row per grade-A-or-better sorter sheet, with the matched precinct, assignment score, sorter-column check and the corrected classified and unclassified values
+- Step 2 uses `C_cl_fixed`, `D_cl_fixed`, `C_rc_fixed` and `D_rc_fixed` from this file as the 18th-election classified and unclassified values
+- The rule was set from original-image readings (`verification/v1f_k18_image_reference.csv`), without looking at K, and then frozen
 
 ```python
-# 1) Normalise the precinct name on the sheet label (typos such as '두표구', '부표구' -> '투표구')
-lab = re.sub(r"(제\d+)[투두부루무토주]?[표포프로호]구?$", r"\1투표구", lab)
+# 1) Precinct matching: score matrix of sheets x official precincts within a district -> one-to-one assignment
+score = 4*(elec == off_elec) + 4*(cast == off_cast) + 1.5*(one_digit_off) + 3*jamo_sim(lab, tg) + ...
+rows, cols = linear_sum_assignment(-score)          # accept score >= 5 and >= 1 above the runner-up
 
-# 2) If the name does not match, find the unique precinct in the district with the same electorate and ballots cast
-cand = pool[(pool.dist == d) & (pool.off_elec == electorate) & (pool.off_cast == ballots_cast)]
+# 2) Sorter-column check: printed sorter values + unclassified count = ballots cast -> trust the sorter values
+sorter_ok = (sum_sorter + unclassified_total == ballots_cast)
 
-# 3) Only for single-sheet election-day precincts whose ballots cast match: unclassified = official total - sorter value
-fix = (~precinct_ok & (pages_in_precinct == 1) & cast_ok & (off_type == "선거일")
-       & (C_sorter <= off_C) & (D_sorter <= off_D))
-C_rc_fixed = np.where(fix, off_C - C_sorter, C_unclass)
+# 3) Unclassified from the official total T (single-sheet election-day precincts, sheet ballots = official)
+cl = np.where(sorter_ok, C_sorter, C_check)
+u = off_C - cl
+good = elig & (u >= 0) & (u <= 0.3 * off_C)          # otherwise keep the transcription and flag it
+C_rc_fixed = np.where(good, u, C_unclass)
 ```
 
 ## Step 3. Verification `code/03_verify.py`
