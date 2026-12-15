@@ -12,9 +12,9 @@
 ## 0. Summary
 
 **With the conservative candidate as reference, conservative ballots fell into the unclassified pile more often than Democratic ballots in all four elections**
-- Mantel–Haenszel K within counting units: 18th 1.435, 19th 1.563, 20th 1.271, 21st 1.303
+- Mantel–Haenszel K within counting units: 18th 1.356, 19th 1.563, 20th 1.271, 21st 1.303
 - The direction depends on the reference candidate. With the conservative candidate as reference, K > 1 in all four elections
-- With the winner as reference, K > 1 for Park Geun-hye in the 18th (1.44) and Yoon Suk-yeol in the 20th (1.27), and K < 1 for Moon Jae-in in the 19th (0.64) and Lee Jae-myung in the 21st (0.77)
+- With the winner as reference, K > 1 for Park Geun-hye in the 18th (1.36) and Yoon Suk-yeol in the 20th (1.27), and K < 1 for Moon Jae-in in the 19th (0.64) and Lee Jae-myung in the 21st (0.77)
 - That unclassified ballots are added into the final count means only that no ballots were lost. It does not mean that sorting and the recheck assignment were accurate
 
 **K does not converge to a single value**
@@ -64,14 +64,20 @@
 
 | Election | Source | Unit | Units | Note |
 |---|---|---|---|---|
-| 18th | k18-archive data.csv | District | 251 | No split by vote type |
+| 18th | k18-archive tally-sheet transcription | Counting unit (precinct bundle) | 11,236 (grade A or better) | Covers 219 districts only. No tally sheets for all of Gyeongnam and Jeju, six districts in Gyeongbuk, Ganghwa-gun in Incheon, or Boeun-gun in Chungbuk |
+| 18th (official) | k18-archive data.csv | District | 251 | Used for district distribution, correlations, meta-regression and sensitivity analysis |
 | 19th | k19-archive data.csv | Precinct, in-district early, out-of-district early, overseas | 17,838 | Sorter operation records |
 | 20th | k20-tally-archive digitization.csv | Tally-sheet page | 14,893 (grade A or better) | Machine reading. No data for Busan or Jeju |
 | 21st | K18to21Election2 corrected_data transcription | Tally-sheet page | 18,084 | Human-verified transcription |
 | 21st cross-check | k21-tally-archive digitization.csv | Tally-sheet page | 16,736 (grade A or better) | Machine reading |
 
 - Official results: each archive's results.csv, used only as the verification benchmark
-- Raw-data integrity: hashes of the 9 files are in `data/raw/SHA256SUMS`
+- Raw-data integrity: file hashes are in `data/raw/SHA256SUMS`. The 18th-election transcription created for this analysis is stored with its hash as `data/raw/k18_units_transcription.csv` (12,586 sheets)
+- 18th-election transcription grades
+  - A: sorter form; checked + unclassified = total for both Park Geun-hye and Moon Jae-in, with values in a sane range
+  - A-repaired: arithmetic failed, so the unclassified value was derived as total − checked and repaired (483 sheets; flagged in the `repair` column)
+  - B: everything else. Excluded from the main analysis
+  - Double reading: 6,675 sheets that failed arithmetic or belonged to districts whose sums differed from the official figures by more than 1% were read again with an arithmetic-check prompt; the reading with the higher arithmetic score was kept (875 sheets replaced)
 - Page quality grades for the 20th election
   - A: reading status normal, constraints passed, and classified + recheck = final for C, D and X
   - A+nec: grade A and also matches the National Election Commission's official figures
@@ -87,6 +93,14 @@
 - Classified + unclassified + hand-counted = total holds in all 251 districts
 - In the 250 districts whose names match the official results, the vote difference is 0. The one unmatched district is Sejong City, created in 2012
 - Scope: 29,484,122 ballots counted by sorter, 95.97% of all ballots. The rest, such as absentee ballots, were counted by hand
+
+**V1b. 18th: tally-sheet transcription**
+- All 12,586 tally sheets were transcribed: 12,021 sorter forms, 546 hand-count forms and 19 forms of unknown type. Grades: A 10,753, A-repaired 483 and B 785
+- Tally sheets were present in 220 district folders, matching 219 of the 251 official districts. There are no originals for all of Gyeongnam and Jeju, six districts in Gyeongbuk, Ganghwa-gun in Incheon, or Boeun-gun in Chungbuk
+- District-sum reconciliation over the 219 matched districts: sorter-column sums exactly matched the official classified figures in 97 districts for Park Geun-hye and 109 for Moon Jae-in; 124 districts matched within 0.1% for both candidates. Other districts appear to have missing sheets, duplicates or misreadings in the archive
+- Transcribed unclassified sums exceed the official sums by 36,281 for Park Geun-hye and 77,181 for Moon Jae-in, mainly because of handwritten-digit misreadings concentrated in grade-B sheets. The main analysis therefore uses grade A or better only
+- Hand check of a stratified random sample of 30 sheets: 232 of 240 core fields matched (96.7%). Printed sorter columns were 98.3% accurate; handwritten checked, unclassified and total columns were 95–97% accurate
+- Jongno-gu pilot: sorter-column sums matched the official figures exactly, and counting-unit-stratified K was 1.44, above the district-pooled 1.374. This is a local case whose direction can differ from the national unit-stratified result
 
 **V2. 19th: counting-unit arithmetic**
 - After filling 412 blank cells with 0, classified + unclassified = total holds for all 5 candidates in all 17,838 units
@@ -154,7 +168,7 @@ older60 = share aged 60+ in 2012 (the value in the 18th-election data, used as a
 All three predictors standardized
 ```
 
-**Persistence:** Pearson correlation of district log K between elections
+**Persistence:** Pearson and Spearman correlations of district log K between elections
 
 ---
 
@@ -164,13 +178,14 @@ All three predictors standardized
 
 | | 18th | 19th | 20th | 21st |
 |---|---|---|---|---|
-| Counting units | 251 | 17,838 | 14,893 | 18,084 |
-| Unclassified rate | 3.22% | 3.78% | 5.13% | 2.32% |
-| Conservative unclassified rate | 3.68% | 5.07% | 5.60% | 2.61% |
-| Democratic unclassified rate | 2.67% | 3.22% | 4.70% | 2.13% |
-| K_agg | 1.394 | 1.606 | 1.204 | 1.230 |
-| K_MH [95% CI] | 1.435 [1.428, 1.442] | 1.563 [1.555, 1.570] | 1.271 [1.266, 1.276] | 1.303 [1.296, 1.310] |
-| Third candidate KX_MH | 4.41 | 1.19 | 0.96 | 1.01 |
+| Counting units | 11,236 | 17,838 | 14,893 | 18,084 |
+| Stratification unit | Counting unit (219 districts) | Counting unit | Counting unit | Counting unit |
+| Unclassified rate | 3.31% | 3.78% | 5.13% | 2.32% |
+| Conservative unclassified rate | 3.72% | 5.07% | 5.60% | 2.61% |
+| Democratic unclassified rate | 2.83% | 3.22% | 4.70% | 2.13% |
+| K_agg | 1.328 | 1.606 | 1.204 | 1.230 |
+| K_MH [95% CI] | 1.356 [1.349, 1.362] | 1.563 [1.555, 1.570] | 1.271 [1.266, 1.276] | 1.303 [1.296, 1.310] |
+| Third candidate KX_MH | 3.97 | 1.19 | 0.96 | 1.01 |
 | District median K | 1.467 | 1.619 | 1.265 | 1.335 |
 | Random-effects K | 1.467 | 1.615 | 1.276 | 1.304 |
 | τ | 0.133 | 0.101 | 0.250 | 0.138 |
@@ -180,35 +195,43 @@ All three predictors standardized
 ![Figure 1](figures/fig1_k_by_election_en.png)
 
 **Interpretation**
-- In all four elections the K_MH confidence interval excludes 1
-- The 18th-election K of 1.394 matches the competition tutorial, confirming the same calculation
+- With the conservative candidate as reference, the K_MH confidence interval excludes 1 in all four elections
+- The 18th-election counting-unit-stratified K of 1.356 is below the former district-stratified 1.435, the national pooled 1.394 and the district median 1.467. The value depends on both the stratification level and the coverage. The "18th K = 1.5" cited by The Plan is close to district-median or regression-type summaries and does not contradict the pooled or stratified values
 - K_agg is often smaller than K_MH (18th, 20th, 21st). Pooling the whole country partly hides within-unit differences. Only the 19th goes the other way
-- The third-candidate KX is near 1 in the 19th to 21st elections. The 18th value of 4.41 combines several minor candidates and is not interpreted
+- The third-candidate KX is near 1 in the 19th to 21st elections. The 18th value of 3.97 (4.41 in the official district data) combines several minor candidates and is not interpreted
 
 ### 5-2. K_MH by vote type
 
-| Vote type | 19th | 20th | 21st |
-|---|---|---|---|
-| In-district early voting | 1.58 | 1.24 | 1.43 |
-| Out-of-district early voting | 1.48 | 1.35 | 1.21 |
-| Election day | 1.57 | 1.29 | 1.27 |
+| Vote type | 18th | 19th | 20th | 21st |
+|---|---|---|---|---|
+| In-district early voting | — | 1.58 | 1.24 | 1.43 |
+| Out-of-district early voting | — | 1.48 | 1.35 | 1.21 |
+| Election day | 1.36 | 1.57 | 1.29 | 1.27 |
 
 ![Figure 3](figures/fig3_unclassified_rate_en.png)
 
 **Interpretation**
-- K > 1 for every vote type, so the pattern is not specific to one way of voting
+- With the conservative candidate as reference, K > 1 for every vote type, so the pattern is not specific to one way of voting
 - The order among vote types changes by election. In-district early voting is highest in the 21st (1.43) but lowest in the 20th
-- The 18th is excluded because it has no split by vote type
+- The 18th had no early voting, so only election-day counting units are shown; absentee and overseas ballots were hand-counted and are excluded
 
 ### 5-3. District distribution and persistence
 
 ![Figure 2](figures/fig2_district_spread_en.png)
 
-| Correlation | 19th | 20th | 21st |
+| Pearson correlation | 19th | 20th | 21st |
 |---|---|---|---|
 | 18th | 0.44 | 0.28 | 0.54 |
 | 19th | | 0.24 | 0.48 |
 | 20th | | | 0.38 |
+
+| Spearman correlation | 19th | 20th | 21st |
+|---|---|---|---|
+| 18th | 0.45 | 0.55 | 0.56 |
+| 19th | | 0.54 | 0.42 |
+| 20th | | | 0.70 |
+
+- District K for the 18th is calculated from the complete official district data (251 districts). Pairwise district counts range from 184 to 244
 
 ![Figure 5](figures/fig5_persistence_18_21_en.png)
 
@@ -233,13 +256,15 @@ All three predictors standardized
 
 | K_MH by region | 18th | 19th | 20th | 21st |
 |---|---|---|---|---|
-| Honam (Gwangju, Jeonbuk, Jeonnam) | 1.31 | 1.28 | 1.26 | 1.05 |
-| Yeongnam (Daegu, Gyeongbuk, Busan, Ulsan, Gyeongnam) | 1.55 | 1.55 | 1.34 | 1.40 |
-| Rest of the country | 1.41 | 1.58 | 1.25 | 1.29 |
+| Honam (Gwangju, Jeonbuk, Jeonnam) | 1.41 | 1.28 | 1.26 | 1.05 |
+| Yeongnam (Daegu, Gyeongbuk, Busan, Ulsan, Gyeongnam) | 1.37 | 1.55 | 1.34 | 1.40 |
+| Rest of the country | 1.35 | 1.58 | 1.25 | 1.29 |
+
+- Yeongnam in the 18th excludes Gyeongnam, for which no tally sheets are available, and part of Gyeongbuk, so its composition differs from Yeongnam in the other elections. The official district-data value for 18th-election Yeongnam is 1.55
 
 **Interpretation**
 - K is larger where the conservative candidate's share is higher. The R1 coefficient is positive in all four elections
-- K > 1 even in Honam, and it is largest in Yeongnam. Honam in the 21st (1.05) is closest to 1
+- K > 1 even in Honam. Yeongnam is largest in the 19th–21st elections, but in the 18th-election transcription Honam (1.41) exceeds Yeongnam without Gyeongnam (1.37). Honam in the 21st (1.05) is closest to 1
 - The 60-and-over share changes direction by election. Because it is a 2012 proxy, this analysis cannot judge an age effect
 
 ### 5-5. Winner as reference: final margin and the winner's gain in unclassified votes
@@ -252,7 +277,7 @@ All three predictors standardized
 | Runner-up's unclassified votes | 374,615 | 396,292 | 596,139 | 370,286 |
 | Raw difference | +184,523 | +32,125 | +112,712 | −11,682 |
 | Excess | +69,320 | −73,346 | +67,798 | −38,164 |
-| Winner-referenced K_MH | 1.435 | 0.640 | 1.271 | 0.767 |
+| Winner-referenced K_MH | 1.356 | 0.640 | 1.271 | 0.767 |
 | Data coverage of the two candidates' official vote | 96.0% | 99.2% | 77.8% | 98.0% |
 
 ```
@@ -260,7 +285,7 @@ Raw difference = Σ W_rc − Σ L_rc                             W = winner, L =
 Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
          votes the winner received beyond what a split of unclassified ballots
          in proportion to classified ballots within counting unit i would give
-         (district level for the 18th)
+         (official district level for the 18th excess; K from transcribed counting units in 219 districts)
 ```
 
 **Interpretation**
@@ -274,6 +299,8 @@ Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
 
 | Condition | K_MH |
 |---|---|
+| 18th counting units, grade A or better (main analysis) | 1.356 |
+| 18th official district stratification (former method) | 1.435 |
 | 20th main analysis (grade A or better) | 1.271 |
 | 20th A+nec only | 1.241 |
 | 20th including grade B | 1.270 |
@@ -283,7 +310,33 @@ Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
 | 21st machine reading, A+nec only | 1.302 |
 | 19th excluding the 5 subtotal-mismatch districts | 1.564 |
 
-**Interpretation:** changing the data-quality conditions moves K_MH by 0.03 or less. The conclusions hold
+**Interpretation:** for the 19th–21st elections, changing the data-quality conditions moves K_MH by 0.03 or less. For the 18th, K ranges from 1.36 to 1.44 depending on stratification level and coverage, so the direction and ordering are more robust than the exact value
+
+### 5-7. Reference candidate and verification quantities
+
+Changing the reference candidate reciprocates K. The Plan (Jeon Hee-kyung and Hyun Hwa-shin, 2017) used the winner as reference and reported 1.5 for the 18th and 0.6 for the 19th; this analysis consistently uses the conservative candidate as reference. These are opposite-reference presentations of the same data, not a contradiction.
+
+| Election | Conservative-reference K_agg | Conservative-reference K_MH | Winner-reference K_agg | Winner-reference K_MH |
+|---|---|---|---|---|
+| 18th | 1.394 | 1.356 | 1.394 | 1.356 |
+| 19th | 1.606 | 1.563 | 0.623 | 0.640 |
+| 20th | 1.204 | 1.271 | 1.204 | 1.271 |
+| 21st | 1.230 | 1.303 | 0.813 | 0.767 |
+
+- For the 18th, K_agg is the official national pooled value and K_MH is counting-unit-stratified from the transcription (219 districts)
+- Winner-reference K < 1 in the 19th and 21st is the same asymmetry as conservative-reference K > 1. The reference direction alone does not establish or rule out manipulation
+
+The quantities below apply a proposed audit trigger: verification is called for when the winner is the one who gains more from the unclassified/recheck pool. This does not assert a legal recount requirement; it shows where each election stands under that criterion.
+
+| Election | Classified-ballot margin (conservative − Democratic) | Unclassified-pool difference (winner − runner-up) | Official final margin | Coverage |
+|---|---|---|---|---|
+| 18th | +967,057 | +184,523 | 1,080,496 | Official national data |
+| 19th | −5,460,332 | +32,125 | 5,570,951 | Sorter-counted ballots (hand count excluded) |
+| 20th | −151,801 | +112,712 | 247,077 | Grade A or better; 77.8% of official vote (Busan and Jeju missing) |
+| 21st | −2,651,977 | −11,682 | 2,891,874 | Verified transcription; 98.0% of official vote |
+
+- The winner gained relatively more from the unclassified pool in the 18th and 20th. In the 19th the winner gained more in absolute votes but less relative to the classified base (K < 1); in the 21st the winner gained less by both measures
+- In the covered 77.8% of the 20th election, classified ballots alone put the Democratic candidate ahead, and the unclassified-pool difference is close to half the final margin. Because coverage is incomplete, this must not be read as a national classified-ballot margin
 
 ---
 
@@ -311,10 +364,10 @@ Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
 
 ## 7. Limitations
 
-- The 18th has only district-level data, so no counting-unit stratification or vote-type analysis
+- The 18th-election counting-unit transcription covers only 219 districts. There are no tally-sheet originals for all of Gyeongnam and Jeju, six districts in Gyeongbuk, Ganghwa-gun in Incheon, or Boeun-gun in Chungbuk; within covered districts there are also missing sheets and misreadings, so the main analysis uses grade-A-or-better units only. District distribution, correlations and meta-regression use the complete official district data
 - The 20th is a machine reading covering only 77.8% of the official vote, with no data for Busan or Jeju
 - The age variable is from 2012 and does not reflect 13 years of population change
-- The cause of the 18th-election third-candidate KX of 4.41 is not identified
+- The cause of the 18th-election third-candidate KX of 3.97 (4.41 in the official district data) is not identified
 - In all four elections, unclassified and recheck ballots include invalid ballots. K uses only ballots assigned to candidates after recheck, so it takes the assignment as given
 - K_MH confidence intervals that ignore correlation between counting units may be too narrow. This is why district random-effects results are shown alongside
 
@@ -336,9 +389,9 @@ Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
 
 ## 9. Files
 
-- `code/`: the five reproduction steps
-- `data/raw/`: 9 raw files and their hashes
+- `code/`: reproduction steps, including the 18th-election transcription script
+- `data/raw/`: raw files and their hashes, including the 18th-election tally-sheet transcription (`k18_units_transcription.csv`)
 - `data/derived/units.csv`: combined counting-unit table for the four elections
-- `verification/`: verification results V1–V5
-- `results/`: K estimates, winner-referenced margin and gain, sensitivity, district log K, meta-regression, correlations, regional blocs
-- `figures/`: 5 figures
+- `verification/`: verification results V1–V6, including the 18th-election district reconciliation and 30-sheet hand check
+- `results/`: K estimates, winner-referenced margin and gain, reference-candidate and verification quantities (`reference_audit.csv`), sensitivity, district log K, meta-regression, Pearson and Spearman correlations, regional blocs
+- `figures/`: 5 figures in Korean and English

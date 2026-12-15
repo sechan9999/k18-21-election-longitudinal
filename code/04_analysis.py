@@ -24,9 +24,9 @@ u["election"] = u["election"].astype(str)
 for c in ["C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc"]:
     u[c] = pd.to_numeric(u[c], errors="coerce").fillna(0)
 # 분석 표본: 18·19 공식 자료 전부, 20 기계 판독 등급 A 이상, 21 검증 전사본. 21m은 교차 검증용.
-u = u[(u["election"].isin(["18", "19", "21"])) | (u["quality"].isin(["A", "A+nec"]))].copy()
-LABEL = {"18": "18대(2012)", "19": "19대(2017)", "20": "20대(2022)", "21": "21대(2025)", "21m": "21대 기계판독(교차검증)"}
-WIN = {"18": "C", "19": "D", "20": "C", "21": "D", "21m": "D"}
+u = u[(u["election"].isin(["18", "18d", "19", "21"])) | (u["quality"].isin(["A", "A+nec", "A-repaired"]))].copy()
+LABEL = {"18": "18대(2012)", "18d": "18대 공식 구시군(민감도)", "19": "19대(2017)", "20": "20대(2022)", "21": "21대(2025)", "21m": "21대 기계판독(교차검증)"}
+WIN = {"18": "C", "18d": "C", "19": "D", "20": "C", "21": "D", "21m": "D"}
 
 
 def mh(a, b, c, d):
@@ -77,7 +77,8 @@ def summarize(g, e, vt):
     row["K_MH"], row["K_MH_lo"], row["K_MH_hi"] = mh(g.C_rc.values, g.C_cl.values, g.D_rc.values, g.D_cl.values)
     row["KX_MH"], row["KX_MH_lo"], row["KX_MH_hi"] = mh(g.X_rc.values, g.X_cl.values, g.D_rc.values, g.D_cl.values)
     row["K_agg_over_K_MH"] = row["K_agg"] / row["K_MH"]
-    dlk = district_logk(g)
+    # 18대 구시군 분포는 전사본이 덮지 못하는 구시군이 있어 공식 구시군 자료(18d)로 계산
+    dlk = district_logk(u[u.election == "18d"]) if e == "18" else district_logk(g)
     if len(dlk) > 10:
         row.update(dl(dlk.y.values, dlk.v.values))
         row["K_district_median"] = float(np.exp(dlk.y.median()))
@@ -106,6 +107,8 @@ for c in ["C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc"]:
 _cov = pd.read_csv(ROOT / "verification" / "v_k20_district_coverage.csv")
 OVER20 = set((_cov.sido + "|" + _cov["구시군"])[(_cov.cover_C > 1.005) | (_cov.cover_D > 1.005)])
 cases = {
+    "18 개표단위 등급 A 이상(주 분석)": full[(full.election == "18")],
+    "18 공식 구시군 층화(종전 방식)": full[full.election == "18d"],
     "20 등급 A 이상(주 분석)": full[(full.election == "20") & full.quality.isin(["A", "A+nec"])],
     "20 등급 A+선관위 일치만": full[(full.election == "20") & (full.quality == "A+nec")],
     "20 등급 B 포함 전체": full[full.election == "20"],
@@ -131,7 +134,7 @@ age = pd.read_csv(ROOT / "data/raw/k18-archive_data.csv")[["시도명", "구시�
 age["key"] = age["구시군명"].str.replace(" ", "")
 reg = []
 for e in ["18", "19", "20", "21"]:
-    g = u[(u.election == e)]
+    g = u[(u.election == ("18d" if e == "18" else e))]  # 18대 구시군 분석은 공식 완전 자료
     a = district_logk(g).reset_index()
     tot = g.groupby(["sido", "sigungu"])[["C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc"]].sum().reset_index()
     a = a.merge(tot[["sido", "sigungu", "X_cl", "O_cl", "X_rc", "O_rc"]], on=["sido", "sigungu"])
@@ -162,6 +165,9 @@ print("\n메타회귀(표준화 계수, log K 척도):\n", mr.round(4).to_string
 piv = reg.assign(k=reg.sido + "|" + reg.key).pivot_table(index="k", columns="election", values="y")
 print("\n선거 간 구시군 log K 상관(피어슨):\n", piv.corr().round(3).to_string())
 piv.corr().to_csv(RES / "district_logk_corr.csv", encoding="utf-8-sig")
+print("\n선거 간 구시군 log K 상관(스피어만):\n", piv.corr(method="spearman").round(3).to_string())
+piv.corr(method="spearman").to_csv(RES / "district_logk_corr_spearman.csv", encoding="utf-8-sig")
+print("쌍별 구시군 수:\n", piv.notna().astype(int).T.dot(piv.notna().astype(int)).to_string())
 
 # ---------- 지역 블록별 K_MH ----------
 BLOC = {"호남": ["광주", "전북", "전남"], "영남": ["대구", "경북", "부산", "울산", "경남"]}
@@ -194,18 +200,50 @@ for e, (f, ccol, dcol) in OFF.items():
         nat = r[r["구시군"].astype(str).str.startswith("합계")]
     Coff, Doff = float(nat[ccol].sum()), float(nat[dcol].sum())
     g = u[u.election == e]
+    # 18대 미분류 표·초과분·범위는 공식 전국 구시군 자료(18d), K는 전사본 개표단위
+    gg = u[u.election == "18d"] if e == "18" else g
     W, L = ("C", "D") if Coff > Doff else ("D", "C")
     Woff, Loff = (Coff, Doff) if W == "C" else (Doff, Coff)
     k, lo, hi = mh(g.C_rc.values, g.C_cl.values, g.D_rc.values, g.D_cl.values)
-    cl2 = g[f"{W}_cl"] + g[f"{L}_cl"]
+    cl2 = gg[f"{W}_cl"] + gg[f"{L}_cl"]
     m = cl2 > 0
-    excess = (g[f"{W}_rc"] - (g[f"{W}_rc"] + g[f"{L}_rc"]) * g[f"{W}_cl"] / cl2)[m].sum()
-    cover = (g[["C_cl", "C_rc", "D_cl", "D_rc"]].sum().sum()) / (Coff + Doff)
+    excess = (gg[f"{W}_rc"] - (gg[f"{W}_rc"] + gg[f"{L}_rc"]) * gg[f"{W}_cl"] / cl2)[m].sum()
+    cover = (gg[["C_cl", "C_rc", "D_cl", "D_rc"]].sum().sum()) / (Coff + Doff)
     wn, ln = (NAME[e][0], NAME[e][1]) if W == "C" else (NAME[e][1], NAME[e][0])
     win.append(dict(election=e, winner=wn, runner_up=ln, final_margin=Woff - Loff,
-                    winner_rc=g[f"{W}_rc"].sum(), runner_up_rc=g[f"{L}_rc"].sum(),
-                    net_raw=g[f"{W}_rc"].sum() - g[f"{L}_rc"].sum(), excess_vs_classified_share=excess,
+                    winner_rc=gg[f"{W}_rc"].sum(), runner_up_rc=gg[f"{L}_rc"].sum(),
+                    net_raw=gg[f"{W}_rc"].sum() - gg[f"{L}_rc"].sum(), excess_vs_classified_share=excess,
                     K_MH_winner=k if W == "C" else 1 / k, data_cover_two_cand=cover))
 win = pd.DataFrame(win)
 win.to_csv(RES / "winner_margin_vs_unclassified.csv", index=False, encoding="utf-8-sig")
 print("\n", win.round(3).to_string())
+# ---------- 기준 후보 표 + 검증 기준(감사) 수량 ----------
+# 보수 후보 기준 K와 당선자 기준 K는 역수 관계(19·21대). 당선자 기준 방향과
+# 미분류 풀 차이, 최종 표차를 함께 제시한다. 공식 최종 득표는 각 아카이브 results.csv 전국 행.
+OFFICIAL = {  # (보수 후보 최종, 민주당 후보 최종) 공식 전국 득표
+    "18": (15773128, 14692632), "19": (7852849, 13423800),
+    "20": (16394815, 16147738), "21": (14395639, 17287513)}
+ra = []
+for e in ["18", "19", "20", "21"]:
+    g = u[u.election == e]
+    # 18대 표차·미분류 차이는 공식 전국 구시군 자료(18d)로 계산(전사본은 219곳만 덮음)
+    s = (u[u.election == "18d"] if e == "18" else g)[["C_cl", "D_cl", "C_rc", "D_rc"]].sum()
+    k_agg = (s.C_rc / s.D_rc) / (s.C_cl / s.D_cl)
+    k_mh, lo, hi = mh(g.C_rc.values, g.C_cl.values, g.D_rc.values, g.D_cl.values)
+    win_c = WIN[e] == "C"
+    ra.append(dict(
+        election=e, units=len(g),
+        K_agg_conservative=k_agg, K_MH_conservative=k_mh, K_MH_lo=lo, K_MH_hi=hi,
+        K_agg_winner=k_agg if win_c else 1 / k_agg,
+        K_MH_winner=k_mh if win_c else 1 / k_mh,
+        classified_margin_C_minus_D=s.C_cl - s.D_cl,
+        unclassified_diff_C_minus_D=s.C_rc - s.D_rc,
+        unclassified_diff_winner_minus_runner=(s.C_rc - s.D_rc) if win_c else (s.D_rc - s.C_rc),
+        official_final_margin=abs(OFFICIAL[e][0] - OFFICIAL[e][1]),
+        coverage_note={"18": "K는 전사본 219개 구시군 등급 A 이상 단위, 표차·미분류 차이는 공식 전국 자료",
+                       "19": "분류기 개표분(수개표 제외)",
+                       "20": "등급 A 이상, 공식 득표 77.8% 범위(부산·제주 없음)",
+                       "21": "검증 전사본, 공식 득표 98.0% 범위"}[e]))
+ra = pd.DataFrame(ra)
+ra.to_csv(RES / "reference_audit.csv", index=False, encoding="utf-8-sig")
+print("\n기준 후보·검증 수량:\n", ra.round(4).to_string())

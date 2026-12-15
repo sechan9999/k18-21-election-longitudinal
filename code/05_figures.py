@@ -6,14 +6,17 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
+for _f in (Path.home() / ".local/share/fonts").glob("NotoSansCJKkr-*.ttf"):
+    fm.fontManager.addfont(str(_f))
 import numpy as np
 import pandas as pd
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 RES, FIG = ROOT / "results", ROOT / "figures"
 FIG.mkdir(exist_ok=True)
-plt.rcParams.update({"font.family": "NanumGothic", "axes.unicode_minus": False, "font.size": 10,
+plt.rcParams.update({"font.family": "Noto Sans CJK KR", "axes.unicode_minus": False, "font.size": 10,
                      "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": "#999999",
                      "axes.labelcolor": "#191919", "xtick.color": "#666666", "ytick.color": "#666666",
                      "axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth": 0.6})
@@ -28,11 +31,11 @@ LANG = {
         winner={"18": "당선: 보수 후보", "19": "당선: 민주당 후보", "20": "당선: 보수 후보", "21": "당선: 민주당 후보"},
         f1_mh="보수 후보 대 민주당 후보: 개표단위 안 K (MH, 95% 구간)", f1_agg="보수 후보 대 민주당 후보: 전국 합산 K",
         f1_x="세 번째 후보 대 민주당 후보: 개표단위 안 K", k1="K = 1 (미분류율 같음)", f1_y="K (미분류 오즈비)",
-        f1_t="그림 1. 보수 후보 기준으로는 네 선거 모두 K > 1",
-        f1_note="18대 세 번째 후보 값(기타 후보 합 4.41)은 축 밖이라 표에만 적음. 당선자 기준 K는 보고서 5-5절. 자료: results/k_by_election_votetype.csv",
+        f1_t="그림 1. 보수 후보 기준 K는 네 선거 모두 1보다 크다 (당선자 기준은 19·21대 역수)",
+        f1_note="18대는 개표상황표 전사본 등급 A 이상 단위(219개 구시군). 세 번째 후보 값(기타 후보 합 3.97)은 축 밖이라 표에만 적음. 당선자 기준 K는 보고서 5-6절. 자료: results/k_by_election_votetype.csv",
         f2_ann="평균 {:.2f}\nI2 {:.0%}", dK="구시군별 K",
         f2_t="그림 2. 구시군별 K는 한 값에 모이지 않는다 (점 = 구시군, 주황 = 95% 예측 구간)",
-        vt={"선거일": "선거일 (18대는 분류기 개표분 전체)", "관내사전": "관내사전", "관외사전": "관외사전"},
+        vt={"선거일": "선거일", "관내사전": "관내사전", "관외사전": "관외사전"},
         f3_ann="전체 {:.1f}%", f3_y="미분류(재확인대상) 비율, %", f3_t="그림 3. 미분류 비율은 20대에 가장 높고 21대에 가장 낮다",
         f4_x="R1 = 분류표 보수 후보 비율", f4_y="구시군별 K (로그 눈금)",
         f4_t="그림 4. 보수 후보 득표 비율이 높은 구시군일수록 K가 크다 (네 선거 공통)",
@@ -43,11 +46,11 @@ LANG = {
         winner={"18": "Winner: conservative", "19": "Winner: Democratic", "20": "Winner: conservative", "21": "Winner: Democratic"},
         f1_mh="Conservative vs Democratic: within-unit K (MH, 95% CI)", f1_agg="Conservative vs Democratic: national pooled K",
         f1_x="Third candidate vs Democratic: within-unit K", k1="K = 1 (equal unclassified rates)", f1_y="K (unclassified odds ratio)",
-        f1_t="Figure 1. With the conservative candidate as reference, K > 1 in all four elections",
-        f1_note="18th third-candidate value (others combined, 4.41) is off the axis and shown only in the table. Winner-based K: report section 5-5. Data: results/k_by_election_votetype.csv",
+        f1_t="Figure 1. Conservative-referenced K exceeds 1 in all four elections (winner-referenced: reciprocal in 19th/21st)",
+        f1_note="18th: grade-A transcribed tally-sheet units (219 districts). Third-candidate value (others combined, 3.97) is off the axis. Winner-based K: report section 5-6. Data: results/k_by_election_votetype.csv",
         f2_ann="Mean {:.2f}\nI2 {:.0%}", dK="District K",
         f2_t="Figure 2. District K does not converge to one value (dot = district, orange = 95% prediction interval)",
-        vt={"선거일": "Election day (18th: all sorter-counted ballots)", "관내사전": "In-district early voting", "관외사전": "Out-of-district early voting"},
+        vt={"선거일": "Election day", "관내사전": "In-district early voting", "관외사전": "Out-of-district early voting"},
         f3_ann="All {:.1f}%", f3_y="Unclassified (recheck) rate, %", f3_t="Figure 3. The unclassified rate was highest in the 20th and lowest in the 21st",
         f4_x="R1 = conservative share of classified ballots", f4_y="District K (log scale)",
         f4_t="Figure 4. K is larger in districts with a higher conservative share (all four elections)",

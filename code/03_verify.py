@@ -78,6 +78,26 @@ check("18 매칭 구시군에서 계_문재인 = 공식 문재인 불일치 행 
 log(f"   18대 분석 범위: 분류기 개표분 {d['분류기개표_계'].sum():,}표 / 총투표 {d['계_총투표수'].sum():,}표 "
     f"= {d['분류기개표_계'].sum()/d['계_총투표수'].sum():.4f} (나머지는 수개표: 부재자 등)")
 
+
+# ---------------- V1b: 18대 개표상황표 전사본 ----------------
+log("\n== V1b 18대 개표상황표 전사본(k18_units_transcription.csv, 12,586장)")
+tr = pd.read_csv(RAW / "k18_units_transcription.csv", encoding="utf-8-sig", low_memory=False)
+log("   양식: " + str(tr["form"].value_counts(dropna=False).to_dict()))
+log("   등급: " + str(tr["grade"].value_counts(dropna=False).to_dict()))
+log(f"   개표상황표 있는 구시군: {tr.groupby(['sido','district_official']).ngroups}곳 / 공식 251곳 "
+    "(공식 219곳과 일치; 경남·제주 전체, 경북 6곳, 인천 강화군, 충북 보은군 없음)")
+recon = pd.read_csv(VER / "v1b_k18_district_recon.csv", encoding="utf-8-sig")
+mm = recon[recon["_merge"] == "both"]
+for a, b in [("박근혜_sorter", "분류_박근혜"), ("문재인_sorter", "분류_문재인"),
+             ("박근혜_unclass", "미분류_박근혜"), ("문재인_unclass", "미분류_문재인")]:
+    dd = mm[a] - mm[b]
+    log(f"   구시군 합계 대조 {a}: 정확 일치 {(dd == 0).sum()}/{len(mm)}곳, 합계 차이 {dd.sum():,.0f}")
+hc = pd.read_csv(VER / "v6_k18_handcheck_sample30.csv", encoding="utf-8-sig")
+log(f"   수작업 대조 표본 30장 240필드 정확도: {(hc['match'] == True).mean():.3f} "
+    f"({int((hc['match'] == True).sum())}/240)")
+checks.append({"check": "18 전사본 수작업 대조 필드 정확도", "expected": 1.0,
+               "observed": round(float((hc['match'] == True).mean()), 4), "pass": None})
+
 # ---------------- V2: 19대 ----------------
 log("\n== V2 19대 분류기 운영내역(k19 data.csv)")
 d = pd.read_csv(RAW / "k19-archive_data.csv", low_memory=False)

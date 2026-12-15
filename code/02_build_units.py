@@ -64,14 +64,29 @@ COLS = ["election", "sido", "sigungu", "emd", "unit", "vote_type",
         "C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc", "inv_rc",
         "source", "quality", "page_id"]
 
-# ---------- 18대: 구시군 251행(분류기 개표분만; 수개표 제외) ----------
-d = pd.read_csv(RAW / "k18-archive_data.csv")
+# ---------- 18대: 개표상황표 전사본(개표단위) + 공식 구시군 자료(민감도용 18d) ----------
+# 전사본: k18-archive/originals 개표상황표 12,586장 중 분류기 양식, 등급 A/A-repaired만 주 분석.
+# 경남·제주 전체와 경북 6곳, 인천 강화군, 충북 보은군은 개표상황표가 없어 219개 구시군만 덮는다(03_verify V1b).
+t = pd.read_csv(RAW / "k18_units_transcription.csv", encoding="utf-8-sig", low_memory=False)
+t = t[(t["form"] == "classifier") & t["grade"].isin(["A", "A-repaired"])].copy()
+others18 = ["박종선", "김소연", "강지원", "김순자"]
 u18 = pd.DataFrame({
-    "election": 18, "sido": d["시도명"].map(norm_sido), "sigungu": d["구시군명"], "emd": "",
+    "election": 18, "sido": t["sido"].map(norm_sido), "sigungu": t["district_official"], "emd": "",
+    "unit": t["precinct_label"].fillna(""), "vote_type": "선거일",
+    "C_cl": t["박근혜_sorter"], "D_cl": t["문재인_sorter"],
+    "X_cl": t[[f"{c}_sorter" for c in others18]].sum(axis=1), "O_cl": 0,
+    "C_rc": t["박근혜_unclass"], "D_rc": t["문재인_unclass"],
+    "X_rc": t[[f"{c}_unclass" for c in others18]].sum(axis=1), "O_rc": 0,
+    "inv_rc": t["invalid"], "source": "k18 tally-sheet transcription", "quality": t["grade"],
+    "page_id": t["filename"],
+})
+d = pd.read_csv(RAW / "k18-archive_data.csv")
+u18d = pd.DataFrame({
+    "election": "18d", "sido": d["시도명"].map(norm_sido), "sigungu": d["구시군명"], "emd": "",
     "unit": d["구시군명"], "vote_type": "분류기개표(구시군)",
     "C_cl": d["분류_박근혜"], "D_cl": d["분류_문재인"], "X_cl": d["분류_기타후보"], "O_cl": 0,
     "C_rc": d["미분류_박근혜"], "D_rc": d["미분류_문재인"], "X_rc": d["미분류_기타후보"], "O_rc": 0,
-    "inv_rc": d["미분류_무효"], "source": "k18 data.csv", "quality": "official", "page_id": "",
+    "inv_rc": d["미분류_무효"], "source": "k18 data.csv (official district)", "quality": "official", "page_id": "",
 })
 
 # ---------- 19대: 투표구(선거일) + 관내사전·관외사전·재외 단위 ----------
@@ -144,7 +159,7 @@ for uu in (u20, u21m):
     print(f"{uu['election'].iloc[0]} 중복 스캔으로 제외한 쪽: {int(uu['dup'].sum())}")
 u20 = u20[~u20.pop("dup")]
 u21m = u21m[~u21m.pop("dup")]
-units = pd.concat([u18, u19, u20, u21, u21m], ignore_index=True)[COLS]
+units = pd.concat([u18, u18d, u19, u20, u21, u21m], ignore_index=True)[COLS]
 units["sido"] = units["sido"].map(norm_sido)
 units.to_csv(DER / "units.csv", index=False, encoding="utf-8-sig")
 print(units.groupby(["election", "vote_type"]).size().unstack(fill_value=0).to_string())

@@ -5,6 +5,7 @@
 - 보고서: `report_ko.md` (영어판 `report_en.md`)
 - 환경: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, 나눔고딕 글꼴
 - 재현 확인: 2026-12-12 빈 폴더에서 아래 5단계를 다시 실행해 원자료 해시와 결과 CSV 12개가 모두 같음을 확인
+- 18대 개표단위 전사본(2026-12-14 추가): 개표상황표 12,586장을 Gemini 2.5 Flash로 전사한 `data/raw/k18_units_transcription.csv`가 저장소에 포함됨. 재생성 스크립트는 `code/00_transcribe_k18_units.py`(Vertex AI 비용 약 $34, 이중 판독 포함). 2단계부터는 저장소 파일만으로 재현 가능
 
 ```bash
 pip install pandas numpy scipy statsmodels matplotlib
@@ -108,7 +109,9 @@ excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # 개표단�
 | `results/sensitivity.csv` | 자료 품질 조건별 K_MH |
 | `results/district_logk.csv` | 구·시·군별 log K |
 | `results/meta_regression.csv` | 메타회귀 계수 |
-| `results/district_logk_corr.csv` | 선거 간 구·시·군 log K 상관 |
+| `results/district_logk_corr.csv` | 선거 간 구·시·군 log K 상관(피어슨) |
+| `results/district_logk_corr_spearman.csv` | 선거 간 구·시·군 log K 상관(스피어만) |
+| `results/reference_audit.csv` | 기준 후보(보수/당선자) K와 검증 기준 수량 |
 | `results/k_by_region_bloc.csv` | 호남·영남·그 외 K_MH |
 | `results/winner_margin_vs_unclassified.csv` | 당선자 기준 최종 격차, 미분류 표 단순 차·초과분, 당선자 기준 K |
 

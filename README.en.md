@@ -5,6 +5,7 @@
 - Report: [`report_en.md`](report_en.md) (English), [`report_ko.md`](report_ko.md) (Korean)
 - Environment: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, Nanum Gothic font
 - Reproducibility check: on 2026-12-12 the five steps below were rerun in an empty folder; the raw-data hashes and all 12 result CSVs were identical
+- 18th-election counting-unit transcription (added 2026-12-14): `data/raw/k18_units_transcription.csv`, transcribed from 12,586 tally sheets with Gemini 2.5 Flash, is included in the repository. The regeneration script is `code/00_transcribe_k18_units.py` (Vertex AI cost about $34 including double reading). From step 2 onward, reproduction uses repository files only
 
 ```bash
 pip install pandas numpy scipy statsmodels matplotlib
@@ -109,7 +110,9 @@ excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # gain beyond
 | `results/sensitivity.csv` | K_MH under different data-quality conditions |
 | `results/district_logk.csv` | Log K by district |
 | `results/meta_regression.csv` | Meta-regression coefficients |
-| `results/district_logk_corr.csv` | Correlation of district log K between elections |
+| `results/district_logk_corr.csv` | Pearson correlation of district log K between elections |
+| `results/district_logk_corr_spearman.csv` | Spearman correlation of district log K between elections |
+| `results/reference_audit.csv` | Conservative- and winner-referenced K and verification quantities |
 | `results/k_by_region_bloc.csv` | K_MH for Honam, Yeongnam and the rest |
 | `results/winner_margin_vs_unclassified.csv` | Winner-based final margin, raw difference and excess in unclassified votes, winner-based K |
 
