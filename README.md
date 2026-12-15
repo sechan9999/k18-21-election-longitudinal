@@ -5,12 +5,14 @@
 - 보고서: `report_ko.md` (영어판 `report_en.md`)
 - 환경: Python 3.13, pandas 3.0, numpy 2.5, scipy 1.18, statsmodels 0.15, matplotlib 3.11, 나눔고딕 글꼴
 - 재현 확인: 2026-12-12 빈 폴더에서 아래 5단계를 다시 실행해 원자료 해시와 결과 CSV 12개가 모두 같음을 확인
+- 18대 투표구 대조 보정(2026-12-15 추가): 2a단계에서 전사본을 선관위 투표구별 개표결과와 맞춰 오독한 미분류 값을 보정. 18대 주 분석 K_MH 1.356 → 1.378. 결과는 보고서 3절 V1c·V1e
 - 18대 개표단위 전사본(2026-12-14 추가): 개표상황표 12,586장을 Gemini 2.5 Flash로 전사한 `data/raw/k18_units_transcription.csv`가 저장소에 포함됨. 재생성 스크립트는 `code/00_transcribe_k18_units.py`(Vertex AI 비용 약 $34, 이중 판독 포함). 2단계부터는 저장소 파일만으로 재현 가능
 
 ```bash
 pip install pandas numpy scipy statsmodels matplotlib
 sudo apt-get install fonts-nanum          # 그림의 한글 글꼴
 bash code/01_fetch.sh                     # 1단계
+python3 -I code/02a_k18_match_official.py .  # 2a단계: 18대 투표구 대조 (2단계 전에 실행)
 python3 -I code/02_build_units.py .       # 2단계
 python3 -I code/03_verify.py .            # 3단계
 python3 -I code/04_analysis.py .          # 4단계
@@ -52,6 +54,24 @@ units = units[~(units.duplicated(key) & (units.C_cl + units.D_cl > 20))]
 ```
 
 - 투표 방식은 쪽 제목의 정규식으로 판별. OCR 변형(제1투·제1두 등)도 같은 방식으로 처리
+
+## 2a단계. 18대 전사본과 공식 투표구 대조 `code/02a_k18_match_official.py`
+
+- 출력 `data/derived/k18_precinct_match.csv`: 한 행 = 등급 A 이상 분류기 쪽 1장. 맞춘 투표구, 맞추기 방법, 보정 여부, 보정한 미분류 값
+- 2단계가 이 파일의 `C_rc_fixed`·`D_rc_fixed`를 18대 미분류 값으로 씀
+
+```python
+# 1) 쪽 라벨의 투표구 이름을 표기 정규화 (오타 '두표구'·'부표구' → '투표구' 등)
+lab = re.sub(r"(제\d+)[투두부루무토주]?[표포프로호]구?$", r"\1투표구", lab)
+
+# 2) 이름이 안 맞으면 같은 구·시·군 안에서 선거인수·투표수가 모두 같은 투표구 하나를 찾음
+cand = pool[(pool.dist == d) & (pool.off_elec == electorate) & (pool.off_cast == ballots_cast)]
+
+# 3) 한 쪽짜리 선거일 투표구이고 투표수가 공식과 같을 때만 미분류 = 공식 계 − 운영부 값
+fix = (~precinct_ok & (pages_in_precinct == 1) & cast_ok & (off_type == "선거일")
+       & (C_sorter <= off_C) & (D_sorter <= off_D))
+C_rc_fixed = np.where(fix, off_C - C_sorter, C_unclass)
+```
 
 ## 3단계. 검증 `code/03_verify.py`
 

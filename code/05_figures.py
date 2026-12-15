@@ -16,7 +16,7 @@ import pandas as pd
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 RES, FIG = ROOT / "results", ROOT / "figures"
 FIG.mkdir(exist_ok=True)
-plt.rcParams.update({"font.family": "Noto Sans CJK KR", "axes.unicode_minus": False, "font.size": 10,
+plt.rcParams.update({"font.family": ["Noto Sans CJK KR", "NanumGothic"], "axes.unicode_minus": False, "font.size": 10,
                      "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": "#999999",
                      "axes.labelcolor": "#191919", "xtick.color": "#666666", "ytick.color": "#666666",
                      "axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth": 0.6})
@@ -32,7 +32,7 @@ LANG = {
         f1_mh="보수 후보 대 민주당 후보: 개표단위 안 K (MH, 95% 구간)", f1_agg="보수 후보 대 민주당 후보: 전국 합산 K",
         f1_x="세 번째 후보 대 민주당 후보: 개표단위 안 K", k1="K = 1 (미분류율 같음)", f1_y="K (미분류 오즈비)",
         f1_t="그림 1. 보수 후보 기준 K는 네 선거 모두 1보다 크다 (당선자 기준은 19·21대 역수)",
-        f1_note="18대는 개표상황표 전사본 등급 A 이상 단위(219개 구시군). 세 번째 후보 값(기타 후보 합 3.97)은 축 밖이라 표에만 적음. 당선자 기준 K는 보고서 5-6절. 자료: results/k_by_election_votetype.csv",
+        f1_note="18대는 개표상황표 전사본 등급 A 이상 단위(219개 구시군), 공식 투표구 대조 보정값. 기타 후보 합(4.05)은 축 밖이라 표에만 적음.\n당선자 기준 K는 보고서 5-5절. 자료: results/k_by_election_votetype.csv",
         f2_ann="평균 {:.2f}\nI2 {:.0%}", dK="구시군별 K",
         f2_t="그림 2. 구시군별 K는 한 값에 모이지 않는다 (점 = 구시군, 주황 = 95% 예측 구간)",
         vt={"선거일": "선거일", "관내사전": "관내사전", "관외사전": "관외사전"},
@@ -46,8 +46,8 @@ LANG = {
         winner={"18": "Winner: conservative", "19": "Winner: Democratic", "20": "Winner: conservative", "21": "Winner: Democratic"},
         f1_mh="Conservative vs Democratic: within-unit K (MH, 95% CI)", f1_agg="Conservative vs Democratic: national pooled K",
         f1_x="Third candidate vs Democratic: within-unit K", k1="K = 1 (equal unclassified rates)", f1_y="K (unclassified odds ratio)",
-        f1_t="Figure 1. Conservative-referenced K exceeds 1 in all four elections (winner-referenced: reciprocal in 19th/21st)",
-        f1_note="18th: grade-A transcribed tally-sheet units (219 districts). Third-candidate value (others combined, 3.97) is off the axis. Winner-based K: report section 5-6. Data: results/k_by_election_votetype.csv",
+        f1_t="Figure 1. Conservative-referenced K exceeds 1 in all four elections\n(winner-referenced K is the reciprocal in the 19th and 21st)",
+        f1_note="18th: grade-A transcribed tally-sheet units (219 districts), corrected against official precinct counts. Others combined (4.05) is off the axis.\nWinner-based K: report section 5-5. Data: results/k_by_election_votetype.csv",
         f2_ann="Mean {:.2f}\nI2 {:.0%}", dK="District K",
         f2_t="Figure 2. District K does not converge to one value (dot = district, orange = 95% prediction interval)",
         vt={"선거일": "Election day", "관내사전": "In-district early voting", "관외사전": "Out-of-district early voting"},
@@ -85,7 +85,7 @@ def draw(L, SUF):
     ax.set_title(L["f1_t"], loc="left", fontsize=11.5)
     fig.text(0.01, 0.005, L["f1_note"],
              fontsize=7.5, color="#666666")
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(FIG / f"fig1_k_by_election{SUF}.png", dpi=180)
 
     # 그림 2: 구시군별 K 분포(실제 흩어짐) + 무작위효과 평균과 95% 예측 구간

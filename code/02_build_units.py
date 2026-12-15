@@ -66,19 +66,23 @@ COLS = ["election", "sido", "sigungu", "emd", "unit", "vote_type",
 
 # ---------- 18대: 개표상황표 전사본(개표단위) + 공식 구시군 자료(민감도용 18d) ----------
 # 전사본: k18-archive/originals 개표상황표 12,586장 중 분류기 양식, 등급 A/A-repaired만 주 분석.
+# 미분류는 02a_k18_match_official.py의 보정값(공식 계와 어긋난 단일 쪽 투표구만 공식 득표 − 운영부)을 쓴다.
 # 경남·제주 전체와 경북 6곳, 인천 강화군, 충북 보은군은 개표상황표가 없어 219개 구시군만 덮는다(03_verify V1b).
 t = pd.read_csv(RAW / "k18_units_transcription.csv", encoding="utf-8-sig", low_memory=False)
 t = t[(t["form"] == "classifier") & t["grade"].isin(["A", "A-repaired"])].copy()
+# 02a 결과: 공식 투표구에 맞춘 쪽의 투표 종류와, 공식 계와 어긋난 단일 쪽 투표구의 미분류 보정값(03_verify V1c)
+mt = pd.read_csv(DER / "k18_precinct_match.csv", encoding="utf-8-sig")[["image_path", "vote_type", "fix", "C_rc_fixed", "D_rc_fixed"]]
+t = t.merge(mt, on="image_path", how="left", validate="one_to_one")
 others18 = ["박종선", "김소연", "강지원", "김순자"]
 u18 = pd.DataFrame({
     "election": 18, "sido": t["sido"].map(norm_sido), "sigungu": t["district_official"], "emd": "",
-    "unit": t["precinct_label"].fillna(""), "vote_type": "선거일",
+    "unit": t["precinct_label"].fillna(""), "vote_type": t["vote_type"].fillna("선거일"),
     "C_cl": t["박근혜_sorter"], "D_cl": t["문재인_sorter"],
     "X_cl": t[[f"{c}_sorter" for c in others18]].sum(axis=1), "O_cl": 0,
-    "C_rc": t["박근혜_unclass"], "D_rc": t["문재인_unclass"],
+    "C_rc": t["C_rc_fixed"], "D_rc": t["D_rc_fixed"],
     "X_rc": t[[f"{c}_unclass" for c in others18]].sum(axis=1), "O_rc": 0,
-    "inv_rc": t["invalid"], "source": "k18 tally-sheet transcription", "quality": t["grade"],
-    "page_id": t["filename"],
+    "inv_rc": t["invalid"], "source": "k18 tally-sheet transcription", "quality": np.where(t["fix"] == True, t["grade"] + "+official-fix", t["grade"]),
+    "page_id": t["image_path"],
 })
 d = pd.read_csv(RAW / "k18-archive_data.csv")
 u18d = pd.DataFrame({

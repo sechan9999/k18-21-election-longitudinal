@@ -106,8 +106,15 @@ for c in ["C_cl", "D_cl", "X_cl", "O_cl", "C_rc", "D_rc", "X_rc", "O_rc"]:
     full[c] = pd.to_numeric(full[c], errors="coerce").fillna(0)
 _cov = pd.read_csv(ROOT / "verification" / "v_k20_district_coverage.csv")
 OVER20 = set((_cov.sido + "|" + _cov["구시군"])[(_cov.cover_C > 1.005) | (_cov.cover_D > 1.005)])
+# 18대 보정 전 전사값과 공식 계 일치 투표구만(02a 결과)
+_m18 = pd.read_csv(DER / "k18_precinct_match.csv", encoding="utf-8-sig").set_index("image_path")
+_g18 = full[full.election == "18"].copy()
+_raw18 = _g18.assign(C_rc=_g18.page_id.map(_m18["박근혜_unclass"]).values, D_rc=_g18.page_id.map(_m18["문재인_unclass"]).values)
 cases = {
-    "18 개표단위 등급 A 이상(주 분석)": full[(full.election == "18")],
+    "18 개표단위 등급 A 이상, 공식 투표구 대조 보정(주 분석)": _g18,
+    "18 보정 전 전사값(종전 주 분석)": _raw18,
+    "18 공식 투표구 계와 일치한 쪽만": _g18[_g18.page_id.map(_m18["precinct_ok"]) == True],
+    "18 선거일 투표구만(부재자·재외 제외)": _g18[_g18.vote_type == "선거일"],
     "18 공식 구시군 층화(종전 방식)": full[full.election == "18d"],
     "20 등급 A 이상(주 분석)": full[(full.election == "20") & full.quality.isin(["A", "A+nec"])],
     "20 등급 A+선관위 일치만": full[(full.election == "20") & (full.quality == "A+nec")],

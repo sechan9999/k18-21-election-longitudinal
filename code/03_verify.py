@@ -1,6 +1,7 @@
 """3단계: 원자료 검증. 모든 분석 수치의 출발점이 되는 파일을 공식 결과와 내부 산술로 대조한다.
 
 V1  18대: 파일 합계 = 공식 득표, 후보별 분류+미분류+수개표 = 계, 구시군별 계 = 공식 구시군 합계
+V1c 18대 전사본: 공식 투표구별 결과와 쪽 단위 대조, 어긋난 칸 유형, 원본 상황표 대조 37장
 V2  19대: 개표단위별 분류+미분류 = 계, 파일(분류기 개표분) 구시군 합계 대 공식 합계의 범위
 V3  20대: 기계 판독 쪽의 산술 검산 등급, 등급 A 쪽이 덮는 공식 득표 비율(구시군별)
 V4  21대: 검증 전사본의 산술 검산과 공식 구시군 합계 대조, 전사본 대 기계 판독본 쪽 단위 일치율
@@ -97,6 +98,72 @@ log(f"   수작업 대조 표본 30장 240필드 정확도: {(hc['match'] == Tru
     f"({int((hc['match'] == True).sum())}/240)")
 checks.append({"check": "18 전사본 수작업 대조 필드 정확도", "expected": 1.0,
                "observed": round(float((hc['match'] == True).mean()), 4), "pass": None})
+
+# ---------------- V1c: 18대 전사본 대 공식 투표구 결과 ----------------
+log("\n== V1c 18대 전사본 대 선관위 투표구별 개표결과(02a_k18_match_official.py)")
+mt = pd.read_csv(DER / "k18_precinct_match.csv", encoding="utf-8-sig")
+tr18 = tr[(tr["form"] == "classifier") & tr["grade"].isin(["A", "A-repaired"])].merge(
+    mt[["image_path", "tg", "method", "vote_type", "precinct_ok", "cast_ok", "fix", "pages_in_precinct", "off_C", "off_D", "off_cast"]],
+    on="image_path", how="left", validate="one_to_one")
+log("   투표구 맞추기 방법(쪽): " + str(mt["method"].value_counts().to_dict()))
+log("   투표 종류(쪽): " + str(mt["vote_type"].value_counts().to_dict()))
+mm18 = tr18[tr18.method != "unmatched"]
+pr = mm18.drop_duplicates(["sido", "district_official", "tg"])
+big = mm18.groupby(["sido", "district_official", "tg"]).apply(
+    lambda g: max(abs(g["박근혜_total"].sum() - g.off_C.iloc[0]), abs(g["문재인_total"].sum() - g.off_D.iloc[0])), include_groups=False)
+log(f"   맞춘 투표구 {len(pr):,}곳 중 후보 계가 공식과 다른 곳 {int((~pr.precinct_ok).sum()):,}곳 "
+    f"({(~pr.precinct_ok).mean():.1%}), 10표 넘게 다른 곳 {int((big > 10).sum()):,}곳 ({(big > 10).mean():.1%})")
+bad = mm18[~mm18.precinct_ok.astype(bool)]
+log(f"   어긋난 쪽의 투표수 = 공식 투표수 비율: {(bad.ballots_cast == bad.off_cast).mean():.3f} (같은 투표구 문서임을 뜻함)")
+log(f"   어긋난 쪽 {len(bad):,}장 중 미분류 보정 {int(bad.fix.sum()):,}장, 보정하지 않음 {int((~bad.fix.astype(bool)).sum()):,}장"
+    f"(투표수 불일치·부재자·재외·여러 쪽 투표구: 쪽 누락이나 투표수 오독일 수 있어 전사값 유지)")
+bad = bad[bad.fix.astype(bool)]
+
+
+def _one_digit(a, b):
+    a, b = str(int(a)), str(int(b))
+    return len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1
+
+
+def _mtype(r):
+    out = []
+    for p, oc in [("박근혜", "off_C"), ("문재인", "off_D")]:
+        s_, c_, u_, t_, O = r[f"{p}_sorter"], r[f"{p}_check"], r[f"{p}_unclass"], r[f"{p}_total"], r[oc]
+        d_ = t_ - O
+        if d_ == 0:
+            continue
+        if abs(d_) <= 2:
+            out.append("1~2표")
+        elif c_ != s_ and s_ + u_ == O:
+            out.append("확인값 오독")
+        elif O - s_ >= 0 and _one_digit(u_, O - s_):
+            out.append("미분류 한 자리 오독")
+        elif _one_digit(t_, O):
+            out.append("계 한 자리 오독")
+        elif O - s_ >= 0 and len(str(int(u_))) != len(str(int(O - s_))):
+            out.append("미분류 자릿수 오독")
+        else:
+            out.append("기타")
+    return ";".join(out)
+
+
+b1 = bad.copy()
+b1["type"] = b1.apply(_mtype, axis=1)
+log("   어긋난 후보 칸 유형: " + str(b1["type"].str.split(";").explode().value_counts().to_dict()))
+b1["C_rc_implied"], b1["D_rc_implied"] = b1.off_C - b1["박근혜_sorter"], b1.off_D - b1["문재인_sorter"]
+log(f"   어긋난 쪽 미분류 전사값 대 공식 역산값: 박근혜 {int(b1['박근혜_unclass'].sum()):,} 대 {int(b1.C_rc_implied.sum()):,}, "
+    f"문재인 {int(b1['문재인_unclass'].sum()):,} 대 {int(b1.D_rc_implied.sum()):,}")
+log(f"   등급별 어긋난 쪽 비율: A {(~mm18[mm18.grade == 'A'].precinct_ok.astype(bool)).mean():.3f}, "
+    f"A-repaired {(~mm18[mm18.grade == 'A-repaired'].precinct_ok.astype(bool)).mean():.3f}")
+b1[["filename", "sido", "district_official", "precinct_label", "tg", "method", "grade", "type",
+    "박근혜_sorter", "박근혜_check", "박근혜_unclass", "박근혜_total", "off_C", "C_rc_implied",
+    "문재인_sorter", "문재인_check", "문재인_unclass", "문재인_total", "off_D", "D_rc_implied",
+    "ballots_cast", "off_cast", "image_path"]].to_csv(VER / "v1c_k18_precinct_mismatch.csv", index=False, encoding="utf-8-sig")
+img = pd.read_csv(VER / "v1e_k18_image_check.csv", encoding="utf-8-sig")
+log(f"   원본 상황표 대조 {len(img)}장: 정정 반영 최종값 = 공식 {int(img.sheet_final_equals_official.sum())}장; "
+    "원인 " + str(img.image_cause.value_counts().to_dict()))
+checks.append({"check": "18 원본 상황표 대조에서 최종값=공식 비율", "expected": 1.0,
+               "observed": round(float(img.sheet_final_equals_official.mean()), 4), "pass": bool(img.sheet_final_equals_official.all())})
 
 # ---------------- V2: 19대 ----------------
 log("\n== V2 19대 분류기 운영내역(k19 data.csv)")
