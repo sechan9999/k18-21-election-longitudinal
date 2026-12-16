@@ -151,3 +151,10 @@ excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # 개표단�
 
 - 색: 보수 후보 묶음 주황, 민주당 후보 묶음 파랑, 제3후보 청록. 모든 그림에 수치 라벨을 붙이고 보고서에 표를 함께 실음
 - 언어: `python3 -I code/05_figures.py . ko`는 한국어 그림(`*.png`), `en`은 영어 그림(`*_en.png`), `all`(기본값)은 둘 다 만듦
+
+## 라이선스
+
+- 코드(`code/`): MIT 라이선스. `LICENSE` 참조
+- 보고서·README·그림·결과표·검증표(`report_*.md`, `README*.md`, `figures/`, `results/`, `verification/`): CC BY 4.0. `LICENSE-CC-BY-4.0.md` 참조
+- 저작권: Copyright (c) 2026 OhMyCode LLC
+- 원자료(`data/raw/`)와 그 가공 자료(`data/derived/`): 1단계에 적은 대회 공개 아카이브 파일과 21대 검증 전사본. 각 출처의 이용 조건을 따름

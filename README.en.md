@@ -152,3 +152,10 @@ excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # gain beyond
 
 - Colors: conservative group orange, Democratic group blue, third candidate aqua. Every figure carries value labels, and the report repeats the numbers in tables.
 - Language: `python3 -I code/05_figures.py . en` writes the English figures (`*_en.png`), `ko` the Korean ones (`*.png`), and `all` (the default) both.
+
+## License
+
+- Code (`code/`): MIT License. See `LICENSE`
+- Report, READMEs, figures, result tables and verification tables (`report_*.md`, `README*.md`, `figures/`, `results/`, `verification/`): CC BY 4.0. See `LICENSE-CC-BY-4.0.md`
+- Copyright (c) 2026 OhMyCode LLC
+- Source data (`data/raw/`) and data derived from it (`data/derived/`): the competition's public archive files and the verified 21st-election transcription listed in Step 1. These remain under the terms of their original sources
