@@ -15,9 +15,14 @@
 **With the conservative candidate as reference, conservative ballots fell into the unclassified pile more often than Democratic ballots in all four elections**
 - Mantel–Haenszel K within counting units: 18th 1.379, 19th 1.563, 20th 1.271, 21st 1.303
 - The 18th-election value is corrected against the official precinct counts. The raw transcription gives 1.355, and the sheets that already match the official counts give 1.383 (Section 3, V1c and V1f; Section 5-6)
-- The direction depends on the reference candidate. With the conservative candidate as reference, K > 1 in all four elections
-- With the winner as reference, K > 1 for Park Geun-hye in the 18th (1.38) and Yoon Suk-yeol in the 20th (1.27), and K < 1 for Moon Jae-in in the 19th (0.64) and Lee Jae-myung in the 21st (0.77)
 - That unclassified ballots are added into the final count means only that no ballots were lost. It does not mean that sorting and the recheck assignment were accurate
+
+**K can be computed two ways. With the winner as reference, K < 1 in the 19th and 21st**
+- Conservative reference: (conservative unclassified/classified) ÷ (Democratic unclassified/classified). K > 1 in all four elections
+- Winner reference: (winner unclassified/classified) ÷ (loser unclassified/classified). K > 1 for Park Geun-hye in the 18th, 1.379 [1.372, 1.386], and Yoon Suk-yeol in the 20th, 1.271 [1.266, 1.276]; K < 1 for Moon Jae-in in the 19th, 0.640 [0.637, 0.643], and Lee Jae-myung in the 21st, 0.767 [0.763, 0.771] (brackets are 95% CIs)
+- In the 19th and 21st even the upper CI bound is below 1. At district level, winner-referenced K < 1 in 248 of 250 districts (99%) in the 19th and 232 of 252 (92%) in the 21st
+- In the 19th and 21st the winner's ballots were less often unclassified than the loser's. The claim that unclassified ballots always leaned toward the winner does not fit the 19th and 21st data
+- What the four elections share is not who won but that conservative ballots were more often unclassified. This asymmetry alone cannot establish or rule out manipulation (Figure 6, Section 5-7)
 
 **K does not converge to a single value**
 - Share of district-level variance in K that is not sampling error, I²: 0.87–0.99
@@ -370,18 +375,28 @@ Excess = Σ_i [W_rc,i − (W_rc,i + L_rc,i) · W_cl,i / (W_cl,i + L_cl,i)]
 - Transcription misreadings pull the 18th value down by about 0.02 (uncorrected 1.355)
 - For the 18th, K ranges from 1.36 to 1.44 depending on transcription quality and stratification level, so the direction and ordering are more robust than the exact value
 
-### 5-7. Reference candidate and verification quantities
+### 5-7. Two definitions of K: conservative reference and winner reference, and verification quantities
 
-Changing the reference candidate reciprocates K. The Plan (Jeon Hee-kyung and Hyun Hwa-shin, 2017) used the winner as reference and reported 1.5 for the 18th and 0.6 for the 19th; this analysis consistently uses the conservative candidate as reference. These are opposite-reference presentations of the same data, not a contradiction.
+Changing the reference candidate reciprocates K. The Plan (Jeon Hee-kyung and Hyun Hwa-shin, 2017) used the winner as reference and reported 1.5 for the 18th and 0.6 for the 19th; this analysis uses the conservative candidate as its main reference and reports the winner reference alongside. These are opposite-reference presentations of the same data, not a contradiction.
 
-| Election | Conservative-reference K_agg | Conservative-reference K_MH | Winner-reference K_agg | Winner-reference K_MH |
-|---|---|---|---|---|
-| 18th | 1.394 | 1.379 | 1.394 | 1.379 |
-| 19th | 1.606 | 1.563 | 0.623 | 0.640 |
-| 20th | 1.204 | 1.271 | 1.204 | 1.271 |
-| 21st | 1.230 | 1.303 | 0.813 | 0.767 |
+Two definitions of K:
+- Conservative-referenced K = (C_rc / C_cl) ÷ (D_rc / D_cl), C = conservative candidate, D = Democratic candidate
+- Winner-referenced K = (W_rc / W_cl) ÷ (L_rc / L_cl), W = winner, L = loser (runner-up)
+- The two are equal in the 18th and 20th, which the conservative candidate won, and reciprocals in the 19th and 21st, which the Democratic candidate won. The 95% CI is reciprocated too
 
-- For the 18th, K_agg is the official national pooled value and K_MH is counting-unit-stratified from the transcription (219 districts)
+| Election | Winner / loser | Conservative-ref. K_agg | Conservative-ref. K_MH | Winner-ref. K_agg | Winner-ref. K_MH [95% CI] | Districts with winner-ref. K < 1 |
+|---|---|---|---|---|---|---|
+| 18th | Park Geun-hye / Moon Jae-in | 1.394 | 1.379 | 1.394 | 1.379 [1.372, 1.386] | 2 / 251 (1%) |
+| 19th | Moon Jae-in / Hong Joon-pyo | 1.606 | 1.563 | 0.623 | 0.640 [0.637, 0.643] | 248 / 250 (99%) |
+| 20th | Yoon Suk-yeol / Lee Jae-myung | 1.204 | 1.271 | 1.204 | 1.271 [1.266, 1.276] | 22 / 223 (10%) |
+| 21st | Lee Jae-myung / Kim Moon-soo | 1.230 | 1.303 | 0.813 | 0.767 [0.763, 0.771] | 232 / 252 (92%) |
+
+![Figure 6](figures/fig6_k_winner_reference_en.png)
+
+- For the 18th, K_agg is the official national pooled value and K_MH is counting-unit-stratified from the transcription (219 districts). The district column uses the complete official 18th data (251 districts) and, for the other elections, the main-analysis district-level K (results/district_logk.csv)
+- In the 19th and 21st, winner-referenced K stays below 1 up to the upper CI bound (0.643, 0.771) and in 92–99% of districts. This is a nationwide pattern, not sampling noise or a few regions
+- So in the 19th and 21st the winner's ballots were less often unclassified than the loser's. The hypothesis that unclassified ballots leaned toward the winner points the right way only in the 18th and 20th
+- Winner-referenced K changes direction from election to election, while conservative-referenced K exceeds 1 in all four. The asymmetry moves with the candidate's camp rather than with who won
 - Winner-reference K < 1 in the 19th and 21st is the same asymmetry as conservative-reference K > 1. The reference direction alone does not establish or rule out manipulation
 
 The quantities below apply a proposed audit trigger: verification is called for when the winner is the one who gains more from the unclassified/recheck pool. This does not assert a legal recount requirement; it shows where each election stands under that criterion.
@@ -456,4 +471,4 @@ The quantities below apply a proposed audit trigger: verification is called for 
 - `data/derived/k18_precinct_match.csv`: 18th-election sheet-to-precinct matching and corrected values
 - `verification/`: verification results V1–V6, including the 18th-election district reconciliation, 30-sheet hand check, precinct check (V1c), image check (V1e) and the correction rule's image reference table (V1f)
 - `results/`: K estimates, winner-referenced margin and gain, reference-candidate and verification quantities (`reference_audit.csv`), sensitivity, district log K, meta-regression, Pearson and Spearman correlations, regional blocs
-- `figures/`: 5 figures in Korean and English
+- `figures/`: 6 figures in Korean and English

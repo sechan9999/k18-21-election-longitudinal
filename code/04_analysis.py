@@ -243,6 +243,9 @@ for e in ["18", "19", "20", "21"]:
         K_agg_conservative=k_agg, K_MH_conservative=k_mh, K_MH_lo=lo, K_MH_hi=hi,
         K_agg_winner=k_agg if win_c else 1 / k_agg,
         K_MH_winner=k_mh if win_c else 1 / k_mh,
+        # 당선자 기준 95% 구간: 보수 기준 구간의 역수(하한·상한이 뒤바뀜)
+        K_MH_winner_lo=lo if win_c else 1 / hi,
+        K_MH_winner_hi=hi if win_c else 1 / lo,
         classified_margin_C_minus_D=s.C_cl - s.D_cl,
         unclassified_diff_C_minus_D=s.C_rc - s.D_rc,
         unclassified_diff_winner_minus_runner=(s.C_rc - s.D_rc) if win_c else (s.D_rc - s.C_rc),
@@ -252,5 +255,10 @@ for e in ["18", "19", "20", "21"]:
                        "20": "등급 A 이상, 공식 득표 77.8% 범위(부산·제주 없음)",
                        "21": "검증 전사본, 공식 득표 98.0% 범위"}[e]))
 ra = pd.DataFrame(ra)
+# 구시군별 당선자 기준 K가 1보다 작은 비율(district_logk의 y = log K, 보수 기준)
+_dl = pd.read_csv(RES / "district_logk.csv", dtype={"election": str})
+ra["districts"] = ra.election.map(_dl.groupby("election").size())
+ra["share_districts_K_winner_lt1"] = ra.election.map(
+    {e: float(((g.y if WIN[e] == "C" else -g.y) < 0).mean()) for e, g in _dl.groupby("election")})
 ra.to_csv(RES / "reference_audit.csv", index=False, encoding="utf-8-sig")
 print("\n기준 후보·검증 수량:\n", ra.round(4).to_string())

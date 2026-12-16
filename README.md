@@ -147,6 +147,7 @@ excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # 개표단�
 | `fig3_unclassified_rate.png` | 투표 방식별 후보 묶음 미분류 비율 |
 | `fig4_logk_vs_r1.png` | 구·시·군 log K와 보수 후보 비중 R1 |
 | `fig5_persistence_18_21.png` | 18대와 21대 구·시·군 log K 산점도 |
+| `fig6_k_winner_reference.png` | 보수 후보 기준 K와 당선자 기준 K(19·21대 K < 1) |
 
 - 색: 보수 후보 묶음 주황, 민주당 후보 묶음 파랑, 제3후보 청록. 모든 그림에 수치 라벨을 붙이고 보고서에 표를 함께 실음
 - 언어: `python3 -I code/05_figures.py . ko`는 한국어 그림(`*.png`), `en`은 영어 그림(`*_en.png`), `all`(기본값)은 둘 다 만듦

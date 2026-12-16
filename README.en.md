@@ -148,6 +148,7 @@ excess  = (W_rc - (W_rc + L_rc) * W_cl / (W_cl + L_cl)).sum()      # gain beyond
 | `fig3_unclassified_rate_en.png` | Unclassified rate by candidate group and vote type |
 | `fig4_logk_vs_r1_en.png` | District log K against R1, the conservative candidate's share |
 | `fig5_persistence_18_21_en.png` | District log K, 18th vs 21st election |
+| `fig6_k_winner_reference_en.png` | Conservative-referenced vs winner-referenced K (K < 1 in the 19th and 21st) |
 
 - Colors: conservative group orange, Democratic group blue, third candidate aqua. Every figure carries value labels, and the report repeats the numbers in tables.
 - Language: `python3 -I code/05_figures.py . en` writes the English figures (`*_en.png`), `ko` the Korean ones (`*.png`), and `all` (the default) both.

@@ -39,7 +39,12 @@ LANG = {
         f3_ann="전체 {:.1f}%", f3_y="미분류(재확인대상) 비율, %", f3_t="그림 3. 미분류 비율은 20대에 가장 높고 21대에 가장 낮다",
         f4_x="R1 = 분류표 보수 후보 비율", f4_y="구시군별 K (로그 눈금)",
         f4_t="그림 4. 보수 후보 득표 비율이 높은 구시군일수록 K가 크다 (네 선거 공통)",
-        f5_x="18대(2012) 구시군 K", f5_y="21대(2025) 구시군 K", f5_t="그림 5. 13년 뒤에도 같은 곳이 높다 (r = {:.2f}, n = {})"),
+        f5_x="18대(2012) 구시군 K", f5_y="21대(2025) 구시군 K", f5_t="그림 5. 13년 뒤에도 같은 곳이 높다 (r = {:.2f}, n = {})",
+        wname={"18": "당선 박근혜", "19": "당선 문재인", "20": "당선 윤석열", "21": "당선 이재명"},
+        f6_c="보수 후보 기준 K (MH, 95% 구간)", f6_w="당선자 기준 K (MH, 95% 구간)",
+        f6_share="당선자 기준 K < 1\n구시군 {:.0%}",
+        f6_t="그림 6. 당선자 기준으로 보면 19·21대 K는 1보다 작다 (당선자 표가 덜 미분류됨)",
+        f6_note="K = (기준 후보 미분류/분류) ÷ (상대 후보 미분류/분류). 당선자 기준 = 18·20대는 보수 기준과 같고 19·21대는 역수.\n95% 구간은 점보다 좁음. 자료: results/reference_audit.csv"),
     "en": dict(
         elec={"18": "18th (2012)", "19": "19th (2017)", "20": "20th (2022)", "21": "21st (2025)"},
         xname={"18": "Others combined", "19": "Ahn Cheol-soo", "20": "Sim Sang-jung", "21": "Lee Jun-seok"},
@@ -54,7 +59,12 @@ LANG = {
         f3_ann="All {:.1f}%", f3_y="Unclassified (recheck) rate, %", f3_t="Figure 3. The unclassified rate was highest in the 20th and lowest in the 21st",
         f4_x="R1 = conservative share of classified ballots", f4_y="District K (log scale)",
         f4_t="Figure 4. K is larger in districts with a higher conservative share (all four elections)",
-        f5_x="18th (2012) district K", f5_y="21st (2025) district K", f5_t="Figure 5. Same districts high 13 years later (r = {:.2f}, n = {})"),
+        f5_x="18th (2012) district K", f5_y="21st (2025) district K", f5_t="Figure 5. Same districts high 13 years later (r = {:.2f}, n = {})",
+        wname={"18": "won: Park Geun-hye", "19": "won: Moon Jae-in", "20": "won: Yoon Suk-yeol", "21": "won: Lee Jae-myung"},
+        f6_c="Conservative-referenced K (MH, 95% CI)", f6_w="Winner-referenced K (MH, 95% CI)",
+        f6_share="Districts with\nwinner K < 1: {:.0%}",
+        f6_t="Figure 6. With the winner as reference, K is below 1 in the 19th and 21st\n(the winner's ballots were less often unclassified)",
+        f6_note="K = (reference unclassified/classified) / (opponent unclassified/classified). \nWinner reference equals conservative reference in the 18th and 20th, its reciprocal in the 19th and 21st.\n95% CIs are narrower than the dots. Data: results/reference_audit.csv"),
 }
 
 def draw(L, SUF):
@@ -159,6 +169,33 @@ def draw(L, SUF):
     ax.set_xticks(ticks, [str(t) for t in ticks]); ax.set_yticks(ticks, [str(t) for t in ticks])
     fig.tight_layout()
     fig.savefig(FIG / f"fig5_persistence_18_21{SUF}.png", dpi=180)
+    plt.close("all")
+
+    # 그림 6: 기준 후보에 따른 K (보수 후보 기준 vs 당선자 기준)
+    A = pd.read_csv(RES / "reference_audit.csv", dtype={"election": str})
+    fig, ax = plt.subplots(figsize=(8, 4.4))
+    x = np.arange(len(A))
+    ax.axhline(1, color="#555555", lw=1, ls="--")
+    ax.text(len(A) - 0.55, 1.02, L["k1"], color="#555555", fontsize=8.5, ha="right", va="bottom")
+    for dx, (c, lo, hi, col, lab) in zip((-0.12, 0.12), [
+            ("K_MH_conservative", "K_MH_lo", "K_MH_hi", GRAY, L["f6_c"]),
+            ("K_MH_winner", "K_MH_winner_lo", "K_MH_winner_hi", BLUE, L["f6_w"])]):
+        ax.errorbar(x + dx, A[c], yerr=[A[c] - A[lo], A[hi] - A[c]], fmt="o", ms=8, color=col,
+                    ecolor=col, elinewidth=2, capsize=0, label=lab, zorder=3)
+    for i, r in A.iterrows():
+        ax.annotate(f"{r.K_MH_winner:.2f}", (i + 0.12, r.K_MH_winner), xytext=(9, 0), textcoords="offset points",
+                    va="center", fontsize=9, color="#191919")
+        ax.text(i, 0.53, L["f6_share"].format(r.share_districts_K_winner_lt1), ha="center", fontsize=8, color="#666666")
+    ax.set_yscale("log"); ax.set_ylim(0.5, 1.8)
+    ax.set_yticks([0.6, 0.8, 1, 1.2, 1.5], ["0.6", "0.8", "1", "1.2", "1.5"]); ax.minorticks_off()
+    ax.set_xticks(x, [L["elec"][e] + "\n" + L["wname"][e] for e in A.election])
+    ax.set_xlim(-0.6, len(A) - 0.4)
+    ax.set_ylabel(L["f1_y"])
+    ax.legend(loc="lower left", fontsize=8.5, frameon=False, bbox_to_anchor=(0, 0.2))
+    ax.set_title(L["f6_t"], loc="left", fontsize=10.5)
+    fig.text(0.01, 0.01, L["f6_note"], fontsize=7.5, color="#666666")
+    fig.tight_layout(rect=(0, 0.11, 1, 1))
+    fig.savefig(FIG / f"fig6_k_winner_reference{SUF}.png", dpi=180)
     plt.close("all")
 
 LANGS = {"ko": [("ko", "")], "en": [("en", "_en")], "all": [("ko", ""), ("en", "_en")]}[sys.argv[2] if len(sys.argv) > 2 else "all"]
