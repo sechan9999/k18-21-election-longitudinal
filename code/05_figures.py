@@ -43,7 +43,7 @@ LANG = {
         wname={"18": "당선 박근혜", "19": "당선 문재인", "20": "당선 윤석열", "21": "당선 이재명"},
         f6_c="보수 후보 기준 K (MH, 95% 구간)", f6_w="당선자 기준 K (MH, 95% 구간)",
         f6_share="당선자 기준 K < 1\n구시군 {:.0%}",
-        f6_t="그림 6. 당선자 기준으로 보면 19·21대 K는 1보다 작다 (당선자 표가 덜 미분류됨)",
+        f6_t="그림 6. 미분류 쏠림은 당선자가 아니라 보수 후보 쪽 (당선자 기준 K는 19·21대에 1 미만)",
         f6_note="K = (기준 후보 미분류/분류) ÷ (상대 후보 미분류/분류). 당선자 기준 = 18·20대는 보수 기준과 같고 19·21대는 역수.\n95% 구간은 점보다 좁음. 자료: results/reference_audit.csv"),
     "en": dict(
         elec={"18": "18th (2012)", "19": "19th (2017)", "20": "20th (2022)", "21": "21st (2025)"},
@@ -63,7 +63,7 @@ LANG = {
         wname={"18": "won: Park Geun-hye", "19": "won: Moon Jae-in", "20": "won: Yoon Suk-yeol", "21": "won: Lee Jae-myung"},
         f6_c="Conservative-referenced K (MH, 95% CI)", f6_w="Winner-referenced K (MH, 95% CI)",
         f6_share="Districts with\nwinner K < 1: {:.0%}",
-        f6_t="Figure 6. With the winner as reference, K is below 1 in the 19th and 21st\n(the winner's ballots were less often unclassified)",
+        f6_t="Figure 6. Unclassified ballots lean toward the conservative candidate, not the winner\n(winner-referenced K is below 1 in the 19th and 21st)",
         f6_note="K = (reference unclassified/classified) / (opponent unclassified/classified). \nWinner reference equals conservative reference in the 18th and 20th, its reciprocal in the 19th and 21st.\n95% CIs are narrower than the dots. Data: results/reference_audit.csv"),
 }
 

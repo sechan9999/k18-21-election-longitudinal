@@ -12,17 +12,18 @@
 
 ## 0. Summary
 
-**With the conservative candidate as reference, conservative ballots fell into the unclassified pile more often than Democratic ballots in all four elections**
-- Mantel–Haenszel K within counting units: 18th 1.379, 19th 1.563, 20th 1.271, 21st 1.303
+**Unclassified ballots leaned toward the conservative candidate in all four elections, regardless of who won**
+- Conservative-referenced K (within-unit Mantel–Haenszel): 18th 1.379, 19th 1.563, 20th 1.271, 21st 1.303. All four 95% CIs lie above 1
+- K > 1 means conservative ballots fell into the unclassified pile more often than Democratic ballots, so the conservative share of unclassified ballots exceeds its share of classified ballots
+- At district level, conservative-referenced K > 1 in 99% of districts in the 18th, 99% in the 19th, 90% in the 20th and 92% in the 21st
 - The 18th-election value is corrected against the official precinct counts. The raw transcription gives 1.355, and the sheets that already match the official counts give 1.383 (Section 3, V1c and V1f; Section 5-6)
-- That unclassified ballots are added into the final count means only that no ballots were lost. It does not mean that sorting and the recheck assignment were accurate
 
-**K can be computed two ways. With the winner as reference, K < 1 in the 19th and 21st**
-- Conservative reference: (conservative unclassified/classified) ÷ (Democratic unclassified/classified). K > 1 in all four elections
-- Winner reference: (winner unclassified/classified) ÷ (loser unclassified/classified). K > 1 for Park Geun-hye in the 18th, 1.379 [1.372, 1.386], and Yoon Suk-yeol in the 20th, 1.271 [1.266, 1.276]; K < 1 for Moon Jae-in in the 19th, 0.640 [0.637, 0.643], and Lee Jae-myung in the 21st, 0.767 [0.763, 0.771] (brackets are 95% CIs)
-- In the 19th and 21st even the upper CI bound is below 1. At district level, winner-referenced K < 1 in 248 of 250 districts (99%) in the 19th and 232 of 252 (92%) in the 21st
-- In the 19th and 21st the winner's ballots were less often unclassified than the loser's. The claim that unclassified ballots always leaned toward the winner does not fit the 19th and 21st data
-- What the four elections share is not who won but that conservative ballots were more often unclassified. This asymmetry alone cannot establish or rule out manipulation (Figure 6, Section 5-7)
+**Winner-referenced K shows the lean is not toward the winner**
+- K can be computed two ways: conservative reference (C_rc / C_cl) ÷ (D_rc / D_cl), and winner reference (W_rc / W_cl) ÷ (L_rc / L_cl), L = loser
+- Winner-referenced K: 18th Park Geun-hye 1.379 [1.372, 1.386], 19th Moon Jae-in 0.640 [0.637, 0.643], 20th Yoon Suk-yeol 1.271 [1.266, 1.276], 21st Lee Jae-myung 0.767 [0.763, 0.771] (brackets are 95% CIs)
+- In the 19th and 21st, which the Democratic candidate won, winner-referenced K < 1. Even the upper CI bound is below 1, and K < 1 in 99% (19th) and 92% (21st) of districts
+- Winner-referenced K changes direction across elections, while conservative-referenced K exceeds 1 in all four. The lean moves with the conservative camp, not with the winner (Figure 6, Section 5-7)
+- This lean alone cannot establish or rule out manipulation. Marking habits, sorter settings and operation, and the recheck assignment can all produce the same pattern (Section 6)
 
 **K does not converge to a single value**
 - Share of district-level variance in K that is not sampling error, I²: 0.87–0.99
@@ -39,6 +40,7 @@
 - "Conservative ballots are unclassified more often": strong evidence, confirmed in four elections, in two independent data sources (human transcription and machine reading), and against original tally-sheet images
 - K asymmetry alone cannot decide whether manipulation occurred
 - Several paths, including marking habits, sorter settings and operation, and the recheck assignment, can produce the same pattern. Separate evidence is needed to tell these paths apart
+- That unclassified ballots are added into the final count means only that no ballots were lost. It does not mean that sorting and the recheck assignment were accurate
 
 **Proposed verification criterion**
 - The case for verification is not the asymmetry itself but an asymmetry whose beneficiary is the winner
@@ -394,9 +396,9 @@ Two definitions of K:
 ![Figure 6](figures/fig6_k_winner_reference_en.png)
 
 - For the 18th, K_agg is the official national pooled value and K_MH is counting-unit-stratified from the transcription (219 districts). The district column uses the complete official 18th data (251 districts) and, for the other elections, the main-analysis district-level K (results/district_logk.csv)
+- Conservative-referenced K exceeds 1 in all four elections, while winner-referenced K is below 1 in the 19th and 21st. Unclassified ballots lean toward the conservative candidate, not the winner
 - In the 19th and 21st, winner-referenced K stays below 1 up to the upper CI bound (0.643, 0.771) and in 92–99% of districts. This is a nationwide pattern, not sampling noise or a few regions
-- So in the 19th and 21st the winner's ballots were less often unclassified than the loser's. The hypothesis that unclassified ballots leaned toward the winner points the right way only in the 18th and 20th
-- Winner-referenced K changes direction from election to election, while conservative-referenced K exceeds 1 in all four. The asymmetry moves with the candidate's camp rather than with who won
+- Reading the lean as "toward the winner" holds only in the 18th and 20th, which the conservative candidate won. In the 19th and 21st the winner's ballots were less often unclassified than the loser's
 - Winner-reference K < 1 in the 19th and 21st is the same asymmetry as conservative-reference K > 1. The reference direction alone does not establish or rule out manipulation
 
 The quantities below apply a proposed audit trigger: verification is called for when the winner is the one who gains more from the unclassified/recheck pool. This does not assert a legal recount requirement; it shows where each election stands under that criterion.
